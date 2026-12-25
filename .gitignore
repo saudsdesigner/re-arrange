@@ -6,3 +6,5 @@
 /site/RE-Arrange-linux.tar.gz
 # The half of the key that signs updates must never be in here
 *.key
+/.impeccable/hook.cache.json
+/.impeccable/config.local.json
