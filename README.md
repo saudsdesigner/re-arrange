@@ -6,7 +6,8 @@
 
 <h3 align="center">
   <a href="https://re-arrange.pixlorm-des.com/en/">Website</a> &nbsp;·&nbsp;
-  <a href="#download">Download</a>
+  <a href="#download">Download</a> &nbsp;·&nbsp;
+  <a href="https://ko-fi.com/saudsdesigner">Support</a>
 </h3>
 
 RE Arrange shows you what is in a folder **before you open it**: see the number of files beside every folder, and with one click learn their kinds, sizes and names. It is written in Rust, and it does nothing to your files but read them.
@@ -88,8 +89,16 @@ cargo test
 
 For how the project is laid out and how a new version is released, see [BUILDING.md](BUILDING.md).
 
-## Help and support
+## Support this tool
 
-[Report a problem](https://github.com/saudsdesigner/re-arrange/issues) · [Support this tool on Ko-fi](https://ko-fi.com/saudsdesigner) · [More from Pixlorm](https://pixlorm-des.com/repo/sauds_designer)
+<p align="center">Is the program useful to you? You can support its development with any amount you like.</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/saudsdesigner"><img src="docs/support.png" alt="Support this tool on Ko-fi" height="52"></a>
+</p>
+
+## Help
+
+[Report a problem](https://github.com/saudsdesigner/re-arrange/issues) · [More from Pixlorm](https://pixlorm-des.com/repo/sauds_designer)
 
 Font: IBM Plex Sans Arabic. Icons: Lucide. Their licences are in [`app/assets`](app/assets), and those of the libraries are [listed on the website](https://re-arrange.pixlorm-des.com/licences.txt).

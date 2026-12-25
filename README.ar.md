@@ -8,7 +8,8 @@
 
 <h3 align="center">
   <a href="https://re-arrange.pixlorm-des.com/">موقع الأداة</a> &nbsp;·&nbsp;
-  <a href="https://re-arrange.pixlorm-des.com/#systems">التنزيل</a>
+  <a href="https://re-arrange.pixlorm-des.com/#systems">التنزيل</a> &nbsp;·&nbsp;
+  <a href="https://ko-fi.com/saudsdesigner">ادعم الأداة</a>
 </h3>
 
 تُريك أداة RE Arrange ما في المجلد **قبل أن تفتحه**: ترى عدد الملفات بجانب كل مجلد، وبنقرة واحدة تعرف أنواعها وأحجامها وأسماءها. الأداة مكتوبة بلغة Rust، ولا تفعل بملفاتك سوى قراءتها.
@@ -95,9 +96,17 @@ cargo test
 
 تجد شرح بنية المشروع وخطوات إصدار نسخة جديدة في [BUILDING.md](BUILDING.md) (بالإنجليزية).
 
-## المساعدة والدعم
+## ادعم الأداة
 
-[أبلغ عن مشكلة](https://github.com/saudsdesigner/re-arrange/issues) · [ادعم الأداة على Ko-fi](https://ko-fi.com/saudsdesigner) · [المزيد من Pixlorm](https://pixlorm-des.com/repo/sauds_designer)
+<p align="center">هل أفادك البرنامج؟ يمكنك دعم تطويره بأي مبلغ تختاره.</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/saudsdesigner"><img src="docs/support-ar.png" alt="ادعم الأداة على Ko-fi" height="52"></a>
+</p>
+
+## المساعدة
+
+[أبلغ عن مشكلة](https://github.com/saudsdesigner/re-arrange/issues) · [المزيد من Pixlorm](https://pixlorm-des.com/repo/sauds_designer)
 
 الخط IBM Plex Sans Arabic، والأيقونات من Lucide، ورخصتاهما في [`app/assets`](app/assets). ورخص المكتبات [في الموقع](https://re-arrange.pixlorm-des.com/licences.txt).
 
