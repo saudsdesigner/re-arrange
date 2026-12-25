@@ -63,19 +63,36 @@ jobs:
       - name: start it for real
         run: |
           mkdir -p shots try && tar -C try -xzf out/RE-Arrange-linux.tar.gz
+          sudo apt-get install -y ./out/RE-Arrange.deb
+          desktop-file-validate /usr/share/applications/re-arrange.desktop
           Xvfb :9 -screen 0 1400x900x24 & sleep 2
           export DISPLAY=:9
           openbox & sleep 1
-          "try/RE Arrange/re-arrange" "$PWD/app" & program=$!
+          re-arrange "$PWD/app" & program=$!
           sleep 10
           kill -0 $program
           import -window root shots/screen.png
           ps -o rss=,%cpu=,comm= -p $program | tee shots/weight.txt
           kill $program
+          "try/RE Arrange/re-arrange" "$PWD/app" & program=$!
+          sleep 5; kill -0 $program; kill $program
           sh "try/RE Arrange/add-to-menu.sh" && desktop-file-validate ~/.local/share/applications/re-arrange.desktop
+          sudo apt-get remove -y re-arrange && ! test -e /usr/bin/re-arrange
+      - name: install and start it on other systems
+        run: |
+          for system in ubuntu:24.04 debian:12; do
+            docker run --rm -v "$PWD/out:/out:ro" $system sh -ec '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -yqq --no-install-recommends /out/RE-Arrange.deb >/dev/null
+              dpkg -s re-arrange | grep -E "^(Status|Version)"
+              apt-get install -yqq --no-install-recommends xvfb xauth >/dev/null
+              code=0; timeout 10 xvfb-run -a re-arrange /usr || code=$?
+              test $code = 124' && echo "still running after 10 seconds on $system" || { echo "stopped on $system"; exit 1; }
+          done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: linux, path: "out/RE-Arrange-linux.tar.gz\nshots" }
+        with: { name: linux, path: "out/RE-Arrange-linux.tar.gz\nout/RE-Arrange.deb\nshots" }
   ready:
     needs: [macos, linux]
     if: github.ref == 'refs/heads/main'

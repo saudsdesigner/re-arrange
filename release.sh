@@ -37,7 +37,7 @@ cp "$exe" site/RE-Arrange.exe
 
 # The copies for macOS and Linux are made on GitHub (.github/workflows/build.yml). They
 # go along only when they were made from the very same program.
-others="RE-Arrange.dmg RE-Arrange-linux.tar.gz"
+others="RE-Arrange.dmg RE-Arrange.deb RE-Arrange-linux.tar.gz"
 (cd site && rm -f $others)
 if git fetch -q origin ready 2>/dev/null && from=$(git show FETCH_HEAD:from.txt) &&
   git diff --quiet "$from" -- app core glass update packaging Cargo.toml Cargo.lock; then
