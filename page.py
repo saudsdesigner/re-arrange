@@ -17,12 +17,18 @@ DIR='<svg class="dir" viewBox="0 0 24 20" aria-hidden="true"><path fill="#d9a441
 import re
 # Where a reader can support the program. The window of the program reads the same line.
 SUPPORT=open('support.txt').read().strip()
+# The code's address, only while everybody can open it. release.sh counts the stars.
+GITHUB=open('github.txt').read().strip(); STARS=int(os.environ.get('STARS') or 0)
+HOME='https://pixlorm-des.com/'; MAKER=HOME+'repo/sauds_designer'
+# The maker's own mark, taken unchanged from its source file; the page only colours it.
+SAUD=re.search(r' d="([^"]+)',open('site/pics/saud.svg').read())[1]
+def saud(k): return f'<a class="saud {k}" href="{MAKER}" target="_blank" rel="noopener" aria-label="SaudS designer"><svg viewBox="0 0 298.2 457.8" aria-hidden="true"><use href="#saud"/></svg></a>'
 # A system is offered as soon as its file lies in `site`, and never before.
 FILE=dict(win='RE-Arrange.exe',mac='RE-Arrange.dmg',linux='RE-Arrange.deb')
 READY={k for k,f in FILE.items() if k=='win' or os.path.exists('site/'+f)}
 VERSION=re.search(r'version = "(.+?)"',open('Cargo.toml').read())[1]
 T=dict(
-ar=dict(dir='rtl',up='',other=('en/','English','en'),
+ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بيكسلورم',wide=323,
  title='RE Arrange: اعرف ما في المجلد قبل أن تفتحه',about='برنامج لنظام Windows يعرض عدد ملفات كل مجلد وأنواعها بجانب اسمه في File Explorer.',
  h1='اعرف ما في أي مجلد قبل أن تفتحه',p='ترى بجانب كل مجلد عدد ملفاته. وبنقرة واحدة تعرف أنواعها وأحجامها وأسماءها.',
  get='تنزيل لنظام Windows',small='ملف واحد بحجم 5 MB، ولا يحتاج إلى تثبيت.',other_os='البرنامج متاح لنظام Windows فقط في الوقت الحالي.',list='انقر أي مجلد',
@@ -61,7 +67,7 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),
  h4='كيف تبدأ',
  steps=[('ضع الملف في مكان ثابت، مثل مجلد Documents.',''),('افتحه مرة واحدة.','قد يعرض Windows رسالة تحذير، لأن البرنامج جديد ولا يحمل توقيعًا رقميًا بعد. اضغط More info ثم Run anyway.'),('افتح أي مجلد في File Explorer، وستجد الأرقام بجانب المجلدات.','يمكنك إغلاق نافذة البرنامج، وستبقى الأرقام.')],
  off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',foot='الخط IBM Plex Sans Arabic والأيقونات من Lucide.',made='مكتوب بلغة Rust'),
-en=dict(dir='ltr',up='../',other=('../','العربية','ar'),
+en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home='Pixlorm',wide=339,
  title='RE Arrange: know what is in a folder before you open it',about='A Windows program that shows the number and kinds of files beside every folder in File Explorer.',
  h1='Know what is in a folder before you open it',p='See the number of files beside every folder. One click shows their kinds, sizes and names.',
  get='Download for Windows',small='One 5 MB file, nothing to install.',other_os='The program is only available for Windows right now.',list='Click any folder',
@@ -110,6 +116,7 @@ I=dict(
  poses='<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
  away='<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/>',
  safe='<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+ star='<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
  light='<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/>',
  renew='<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
  private='<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -127,6 +134,7 @@ I=dict(
  again='<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
  lang='<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>')
 def ico(k): return f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{I[k]}</svg>'
+MARK='<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>'
 FACT=('safe','light','renew','private','apart','where')
 STEP=('keep','open','browse')
 def coal(n):
@@ -136,7 +144,7 @@ def coal(n):
 # The bed of coals under each system: ash until it is chosen.
 def ragged(r,seed): return 'M'+'L'.join(f'{math.cos(a)*q:.1f} {math.sin(a)*q:.1f}' for a,q in ((seed*1.7+k*2*math.pi/7+.22*math.sin(seed*5+k*3),r*(.93+.09*math.sin(seed*7+k*2.3))) for k in range(7)))+'z'
 def glow(name,a,b): return f'<radialGradient id="{name}" cx=".46" cy=".42" r=".62"><stop offset=".2" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></radialGradient>'
-SHAPES='<svg width="0" height="0" class="shapes" aria-hidden="true"><defs>'+glow('ash0','#5a4a50','#33272c')+glow('ash1','#4b3d43','#2a2025')+glow('hot0','#ffedb8','#ff8f3c')+glow('hot1','#ffd083','#ee5f2c')+''.join(f'<path id="coal{n}" d="{ragged(11.4,n+1)}"/>' for n in range(6))+'</defs></svg>'
+SHAPES='<svg width="0" height="0" class="shapes" aria-hidden="true"><defs>'+glow('ash0','#5a4a50','#33272c')+glow('ash1','#4b3d43','#2a2025')+glow('hot0','#ffedb8','#ff8f3c')+glow('hot1','#ffd083','#ee5f2c')+''.join(f'<path id="coal{n}" d="{ragged(11.4,n+1)}"/>' for n in range(6))+'<symbol id="saud" viewBox="0 0 298.2 457.8"><path fill-rule="evenodd" d="'+SAUD+'"/></symbol></defs></svg>'
 def bed():
     ash=hot=''
     for row,many in enumerate((12,9,5)):
@@ -182,6 +190,7 @@ for l,t in T.items():
     steps=''.join(f'\n          <li><button type="button"{" aria-current=step" if n==0 else ""}>{ico(STEP[n])}<b>{e(a)}</b>{"<small>"+e(b)+"</small>" if b else ""}</button></li>' for n,(a,b) in enumerate(t['steps']))
     a,b,c=t['support']
     thanks=f'<aside class="wrap support"><div><b>{e(a)}</b><p>{e(b)}</p></div><a href="{e(SUPPORT)}" target="_blank" rel="noopener"><img src="{u}pics/ko-fi.webp" alt="" width="132" height="106">{e(c)}</a></aside>\n' if SUPPORT else ''
+    code=f'<a class="code" href="{e(GITHUB)}" target="_blank" rel="noopener"><span>{MARK}<i>GitHub</i></span><span>{ico("star")}'+(f'<bdi>{STARS:,}</bdi>' if STARS else f'<i>{t["star"]}</i>')+'</span></a>\n      ' if GITHUB else ''
     page=f'''<!doctype html>
 <html lang="{l}" dir="{t['dir']}">
 <head>
@@ -204,8 +213,14 @@ for l,t in T.items():
 <body>
 <div class="top">
   <header class="wrap">
-    <div class="name" dir="ltr"><img src="{u}pics/icon.png" alt="" width="96" height="96"><span><b>RE</b> Arrange</span></div>
-    <a href="{t['other'][0]}" lang="{t['other'][2]}">{ico('lang')}{t['other'][1]}</a>
+    <div class="who">
+      <div class="name" dir="ltr"><img src="{u}pics/icon.png" alt="" width="96" height="96"><span><b>RE</b> Arrange</span></div>
+      <a class="home" href="{HOME}" target="_blank" rel="noopener"><picture><source media="(max-width: 760px)" srcset="{u}pics/pixlorm.svg" width="24" height="24"><img src="{u}pics/pixlorm-{l}.svg" alt="{t['home']}" width="{t['wide']}" height="60"></picture></a>
+      {saud("top-mark")}
+    </div>
+    <div class="who">
+      {code}<a class="lang" href="{t['other'][0]}" lang="{t['other'][2]}">{ico('lang')}<i>{t['other'][1]}</i></a>
+    </div>
   </header>
   <main class="wrap hero">
     <div>
@@ -321,7 +336,7 @@ for l,t in T.items():
   </div>
 </section>
 </div>
-{thanks}<footer class="wrap"><span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['foot'])}</a><a href="{u}RE-Arrange.exe.sha256">{e(t['sum'])}</a></footer>
+{thanks}<footer class="wrap">{saud("end-mark")}<span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['foot'])}</a><a href="{u}RE-Arrange.exe.sha256">{e(t['sum'])}</a></footer>
 </body>
 </html>
 '''

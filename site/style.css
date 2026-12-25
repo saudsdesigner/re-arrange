@@ -30,11 +30,32 @@ p { max-width: 62ch; }
 p, dd, li { text-wrap: pretty; }
 
 header { display: flex; align-items: center; justify-content: space-between; padding-block: var(--s5); }
-.name { display: flex; align-items: center; gap: var(--s3); font-weight: 600; font-size: 1.15rem; }
+.name { display: flex; align-items: center; gap: var(--s3); font-weight: 600; font-size: 1.15rem; white-space: nowrap; }
 .name b { color: var(--wire); font-weight: 600; }
 .name img { width: 34px; }
 header a { gap: var(--s2); padding-block: var(--s2); color: var(--soft); text-decoration: none; }
 header a:hover { color: var(--ink); text-decoration: underline; }
+header i { font-style: normal; }
+.who { display: flex; flex: none; align-items: center; gap: var(--s4); }
+/* the platform it lives on, beside its name */
+.home { padding-inline-start: var(--s4); border-inline-start: 1px solid var(--line); transition: opacity .2s; }
+.home:hover { opacity: .75; }
+.home img { width: auto; max-width: none; height: 25px; }
+/* the maker's mark: white beside the platform, its own red under the pointer */
+.saud { flex: none; color: #fff; }
+.saud svg { display: block; width: auto; aspect-ratio: 298.2 / 457.8; fill: currentColor; transition: fill .2s; }
+.saud:is(:hover, :focus-visible) svg { fill: #ce2121; }
+.top-mark svg { height: 36px; }
+header .top-mark { padding-block: 0; padding-inline-start: var(--s4); border-inline-start: 1px solid var(--line); }
+.end-mark svg { height: 84px; }
+/* the code and its star: one link of two halves */
+header .code { gap: 0; padding: 0; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); font-size: .98rem; line-height: 1; transition: border-color .2s; }
+header .code:hover { border-color: #ffcf9480; text-decoration: none; }
+.code span { display: flex; align-items: center; gap: var(--s2); height: 38px; padding-inline: var(--s3); }
+.code span + span { border-inline-start: 1px solid var(--line); color: var(--soft); transition: color .2s; }
+.code .ico { width: 18px; height: 18px; transition: fill .2s, transform .5s var(--out); }
+.code:is(:hover, :focus-visible) span + span { color: var(--wire); }
+.code:is(:hover, :focus-visible) .ico { fill: currentColor; transform: rotate(72deg) scale(1.12); }
 
 /* ---- the folders, and the panel of the one that was clicked */
 .top { background: linear-gradient(var(--night) 30%, var(--hearth)); padding-bottom: var(--section); overflow: clip; }
@@ -366,6 +387,8 @@ header a:hover { color: var(--ink); text-decoration: underline; }
 .support img { width: 34px; margin-block: -3px; transition: scale .4s var(--out); }
 
 footer { padding-block: var(--s6); color: var(--soft); font-size: .95rem; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); }
+footer { align-items: center; }
+footer .end-mark { margin-inline-end: var(--s2); }
 footer span { margin-inline-end: auto; }
 
 /* Too narrow for both side by side: the list, and under it the panel it opens. */
@@ -383,6 +406,11 @@ footer span { margin-inline-end: auto; }
   .demo { max-width: 720px; }
 }
 @media (max-width: 760px) {
+  .who { gap: var(--s3); }
+  .home { padding-inline-start: var(--s3); }
+  .home img { width: 24px; height: 24px; }
+  .code i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .code span { padding-inline: 10px; }
   .demo { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
   .files { margin: 0; }
   .files button { padding-inline-end: var(--s3); }
@@ -428,10 +456,22 @@ footer span { margin-inline-end: auto; }
   .s1 { gap: var(--s4); }
   .dots { gap: 5px; }
 }
+@media (max-width: 480px) {
+  header .top-mark { display: none; }
+  .lang { justify-content: center; width: 40px; height: 40px; }
+  .lang i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .who { gap: var(--s2); }
+  .home { padding-inline-start: var(--s2); }
+  .name { gap: var(--s2); }
+}
 @media (max-width: 400px) {
   .pick button { font-size: .9rem; padding-inline: 0; }
 }
 @media (max-width: 359px) {
+  .name { font-size: 1rem; }
+  .code span { padding-inline: var(--s2); }
+  .lang { width: 32px; }
+  .name img { width: 28px; }
   .pick button { font-size: .8rem; padding-inline: 0; }
   .win ul { padding-inline: var(--s1); }
   .win li > * { gap: var(--s2); padding-inline: var(--s2); }

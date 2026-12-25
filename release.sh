@@ -46,6 +46,12 @@ if git fetch -q origin ready 2>/dev/null && from=$(git show FETCH_HEAD:from.txt)
 else
   echo "WITHOUT macOS and Linux: push first and wait for the build on GitHub to finish"
 fi
+# The page may point to the code only when a stranger can open it, and shows how many stars it has.
+code=$(tr -d '[:space:]' < github.txt)
+if [ -n "$code" ]; then
+  curl -sfL -o /dev/null "$code" || { echo "$code does not open for visitors: make the repository public, or empty github.txt" >&2; exit 1; }
+  export STARS=$(curl -sf "https://api.github.com/repos/${code#https://github.com/}" | sed -n 's/^ *"stargazers_count": \([0-9]*\).*/\1/p')
+fi
 python page.py
 if [ -n "$letter" ]; then
   printf '%s\n' "$letter" > site/update.txt
