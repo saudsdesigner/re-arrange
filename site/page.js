@@ -4,7 +4,7 @@ const folders = [...document.querySelectorAll(".files button")];
 for (const folder of folders) {
   const next = new Image();
   addEventListener("load", () => { next.src = folder.dataset.src; }, { once: true });
-  folder.addEventListener("click", () => {
+  folder.addEventListener("click", ({ isTrusted }) => {
     if (folder.getAttribute("aria-pressed") === "true") return;
     for (const f of folders) f.setAttribute("aria-pressed", f === folder);
     const ring = folder.querySelector(".count svg").getBoundingClientRect();
@@ -21,7 +21,7 @@ for (const folder of folders) {
     old.className = "old";
     panel.append(now);
     setTimeout(() => old.remove(), 300);
-    // On a phone the panel lies under the list: bring it into view.
-    if (matchMedia("(max-width: 760px)").matches) panel.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // On a phone the panel lies under the list: bring it into view, but only for the visitor. The page's own hand must not move the page.
+    if (isTrusted && matchMedia("(max-width: 760px)").matches) panel.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
 }
