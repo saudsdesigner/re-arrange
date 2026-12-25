@@ -150,6 +150,7 @@ header a:hover { color: var(--ink); text-decoration: underline; }
 .needs { border-top: 1px solid var(--line); background: var(--night); }
 .needs [role=tabpanel] { min-height: 100px; padding: var(--s5); }
 .needs [role=tabpanel]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s5); }
+.needs code { padding: .15em .45em; border-radius: 4px; background: #ffffff14; font: .88em/1.5 ui-monospace, Consolas, monospace; white-space: nowrap; }
 .needs .notes { flex: 1 0 100%; display: grid; grid-template-columns: 3fr 2fr; gap: var(--s4) var(--s7); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .needs dl { display: flex; gap: var(--s4) var(--s7); }
 .needs dt, .needs p { color: var(--soft); }

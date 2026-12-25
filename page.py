@@ -18,7 +18,7 @@ import re
 # Where a reader can support the program. The window of the program reads the same line.
 SUPPORT=open('support.txt').read().strip()
 # A system is offered as soon as its file lies in `site`, and never before.
-FILE=dict(win='RE-Arrange.exe',mac='RE-Arrange.dmg',linux='RE-Arrange-linux.tar.gz')
+FILE=dict(win='RE-Arrange.exe',mac='RE-Arrange.dmg',linux='RE-Arrange.deb')
 READY={k for k,f in FILE.items() if k=='win' or os.path.exists('site/'+f)}
 VERSION=re.search(r'version = "(.+?)"',open('Cargo.toml').read())[1]
 T=dict(
@@ -50,7 +50,7 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),
  systems=[('win','<bdi>Windows 10</bdi> <span class="one">و<bdi>Windows 11</bdi></span>','Windows',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Windows 11</bdi> حتى الآن')],1),('mac','<bdi>macOS</bdi>','macOS',[('نوع الجهاز','<bdi>Apple silicon</bdi> و<bdi>Intel</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>macOS 26</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1),('linux','<bdi>Linux</bdi>','Linux',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Ubuntu 22.04</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1)],
  get_for='تنزيل لنظام {n}',only='الأرقام على المجلدات والتحديث التلقائي متاحان لنظام Windows فقط حتى الآن.',
  first=dict(mac='انقل البرنامج إلى مجلد Applications، ثم افتحه. قد يمنعه macOS في المرة الأولى، لأنه لا يحمل توقيعًا من Apple بعد. للسماح به: افتح <bdi class="one">System Settings</bdi>، ثم <bdi class="one">Privacy &amp; Security</bdi>، ثم اضغط <bdi class="one">Open Anyway</bdi>.',
-  linux='فك ضغط الملف، ثم افتح <bdi class="one">re-arrange</bdi> من داخل المجلد. ولإضافته إلى قائمة البرامج، شغّل <bdi class="one">add-to-menu.sh</bdi>.'),one='تنزيل',sum='التحقق من الملف (SHA-256)',
+  linux='الملف لأنظمة <bdi>Ubuntu</bdi> و<bdi>Debian</bdi> و<bdi class="one">Linux Mint</bdi>. افتحه واضغط <bdi class="one">Install</bdi>، أو اكتب في <bdi>Terminal</bdi>: <code dir="ltr">sudo apt install ./RE-Arrange.deb</code>. إذا كان نظامك مختلفًا، <a href="{up}RE-Arrange-linux.tar.gz" download>نزّل الملف المضغوط</a>، ثم فك ضغطه وافتح <bdi class="one">re-arrange</bdi>.'),one='تنزيل',sum='التحقق من الملف (SHA-256)',
  h3='خفيف، ولا يغيّر ملفاتك',
  facts=[('ملفاتك في أمان','يقرأ البرنامج ملفاتك فقط. لا يحذفها، ولا ينقلها، ولا يغيّر أسماءها.'),
  ('خفيف على الجهاز','يعمل في الخلفية بهدوء، ولا يشغل المعالج عندما لا تتصفح ملفاتك. واستخدم 44 MB من الذاكرة بعد ساعتين من التشغيل.'),
@@ -89,7 +89,7 @@ en=dict(dir='ltr',up='../',other=('../','العربية','ar'),
  systems=[('win','<span class="one">Windows 10</span> <span class="one">&amp; Windows 11</span>','Windows',[('Computer','64-bit'),('Program version',None),('Tested on','Windows 11 so far')],1),('mac','macOS','macOS',[('Computer','Apple silicon and Intel'),('Program version',None),('Tested on','macOS 26'),('What you get','The window and the right-click entry')],1),('linux','Linux','Linux',[('Computer','64-bit'),('Program version',None),('Tested on','Ubuntu 22.04'),('What you get','The window and the right-click entry')],1)],
  get_for='Download for {n}',only='The numbers on folders and automatic updates are only available for Windows so far.',
  first=dict(mac='Move the program to Applications, then open it. macOS may stop it the first time, because it has no signature from Apple yet. To allow it, open <bdi class="one">System Settings</bdi>, then <bdi class="one">Privacy &amp; Security</bdi>, and choose <bdi class="one">Open Anyway</bdi>.',
-  linux='Unpack the file, then open <bdi class="one">re-arrange</bdi> inside the folder. To add it to your list of programs, run <bdi class="one">add-to-menu.sh</bdi>.'),one='Download',sum='Verify the file (SHA-256)',
+  linux='This file is for Ubuntu, Debian and <span class="one">Linux Mint</span>. Open it and choose <span class="one">Install</span>, or type in Terminal: <code>sudo apt install ./RE-Arrange.deb</code>. On another system, <a href="{up}RE-Arrange-linux.tar.gz" download>download the archive</a>, unpack it and open <span class="one">re-arrange</span>.'),one='Download',sum='Verify the file (SHA-256)',
  h3='Light, and it never changes your files',
  facts=[('Your files are safe','The program only reads your files. It never deletes, moves or renames them.'),
  ('Easy on your computer','It runs quietly in the background and leaves the processor alone while you are not browsing. It used 44 MB of memory after running for two hours.'),
@@ -162,7 +162,7 @@ for l,t in T.items():
           <button type="button" role="tab" id="tab-{k}" aria-controls="for-{k}" aria-selected="{str(n==0).lower()}" tabindex="{0 if n==0 else -1}" data-system="{system}"><small class="mine" hidden>{t['yours']}</small>{logo(k)}<span>{name}</span>{bed()}</button>''' for n,(k,name,system,rows_,on) in enumerate(t['systems']))
     systems=''.join(f'''
           <div role="tabpanel" id="for-{k}" aria-labelledby="tab-{k}"{'' if n==0 else ' hidden'}>
-            {'<dl>'+''.join(f'<div><dt>{a}</dt><dd>{b or NOW}</dd></div>' for a,b in needs)+f'</dl><a class="get" href="{u}{FILE[k]}" download>{logo(k)}{e(t["get_for"].format(n=system))}</a>'+('' if k=="win" else f'<div class="notes"><p>{t["first"][k]}</p><p>{e(t["only"])}</p></div>') if k in READY else f'<p>{e(t["other_os"]) if READY=={"win"} else ""}</p><button type="button" class="get" disabled>{logo(k)}{e(t["later"])}</button>'}
+            {'<dl>'+''.join(f'<div><dt>{a}</dt><dd>{b or NOW}</dd></div>' for a,b in needs)+f'</dl><a class="get" href="{u}{FILE[k]}" download>{logo(k)}{e(t["get_for"].format(n=system))}</a>'+('' if k=="win" else f'<div class="notes"><p>{t["first"][k].replace("{up}",u)}</p><p>{e(t["only"])}</p></div>') if k in READY else f'<p>{e(t["other_os"]) if READY=={"win"} else ""}</p><button type="button" class="get" disabled>{logo(k)}{e(t["later"])}</button>'}
           </div>''' for n,(k,name,system,needs,on) in enumerate(t['systems']))
     switches=''.join(f'''
         <button type="button" role="switch" aria-checked="true" data-key="{k}">{ico(k)}<span><b>{e(a)}</b> <small>{e(b)}</small></span><i></i></button>''' for k,a,b in t['switches'])
