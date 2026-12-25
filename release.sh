@@ -34,6 +34,18 @@ fi
 cp "$exe" "dist/RE Arrange.exe"
 cp "$exe" site/RE-Arrange.exe
 (cd site && sha256sum RE-Arrange.exe | tee RE-Arrange.exe.sha256)
+
+# The copies for macOS and Linux are made on GitHub (.github/workflows/build.yml). They
+# go along only when they were made from the very same program.
+others="RE-Arrange.dmg RE-Arrange-linux.tar.gz"
+(cd site && rm -f $others)
+if git fetch -q origin ready 2>/dev/null && from=$(git show FETCH_HEAD:from.txt) &&
+  git diff --quiet "$from" -- app core glass update packaging Cargo.toml Cargo.lock; then
+  for f in $others; do git show "FETCH_HEAD:$f" > "site/$f"; done
+  echo "with the copies for macOS and Linux"
+else
+  echo "WITHOUT macOS and Linux: push first and wait for the build on GitHub to finish"
+fi
 python page.py
 if [ -n "$letter" ]; then
   printf '%s\n' "$letter" > site/update.txt

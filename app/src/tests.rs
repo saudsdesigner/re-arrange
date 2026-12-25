@@ -233,7 +233,9 @@ fn english_reads_the_other_way() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let temp = Temp::new("english");
     let mut w = Window::open(true, Some(temp.0.clone()));
-    assert!(w.sees("Heaviest") && w.sees("401 MB in 390 files"));
+    // Finder counts in thousands, the others in 1024s, and so does the program.
+    let all = ["401 MB in 390 files", "420 MB in 390 files"][cfg!(target_os = "macos") as usize];
+    assert!(w.sees("Heaviest") && w.sees(all));
     w.shoot("en-bed");
     w.send(Message::Options(true));
     assert!(w.sees("Start with Windows") || !cfg!(windows));
