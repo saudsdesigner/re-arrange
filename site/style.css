@@ -149,7 +149,8 @@ header a:hover { color: var(--ink); text-decoration: underline; }
 .pick .mine { position: absolute; top: var(--s4); inset-inline-end: var(--s4); padding: 2px var(--s3); border-radius: 99px; background: #0f0a0cb8; color: var(--wire); font-size: .85rem; font-weight: 400; line-height: 1.6; }
 .needs { border-top: 1px solid var(--line); background: var(--night); }
 .needs [role=tabpanel] { min-height: 100px; padding: var(--s5); }
-.needs [role=tabpanel]:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: var(--s5); }
+.needs [role=tabpanel]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s5); }
+.needs .notes { flex: 1 0 100%; display: grid; grid-template-columns: 3fr 2fr; gap: var(--s4) var(--s7); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .needs dl { display: flex; gap: var(--s4) var(--s7); }
 .needs dt, .needs p { color: var(--soft); }
 .needs dt { font-size: .95rem; line-height: 1.5; }
@@ -405,6 +406,7 @@ footer span { margin-inline-end: auto; }
   .pick .mine { display: none; }
   .needs [role=tabpanel]:not([hidden]) { display: grid; justify-content: stretch; min-height: 0; }
   .needs dl { display: grid; gap: var(--s2); }
+  .needs .notes { grid-template-columns: 1fr; }
   .needs dl div { display: flex; justify-content: space-between; gap: var(--s4); }
   .needs .get { justify-self: start; }
   .facts { margin-top: var(--s7); }
