@@ -35,7 +35,7 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بي�
  alt='لوحة مجلد {n}: عدد الملفات {t}، {k}',
  h2='أين ذهبت مساحة جهازك؟',p2='كل جمرة هنا جزء من مساحة المجلد. الجمر المتوهج ملفات جديدة، والرماد ملفات لم تتغير منذ زمن. انقر أي كومة لترى ما فيها.',
  place='أعمالي',total=('73 GB','في 723 ملفًا'),old=('36 GB','لم تتغير منذ أكثر من سنة'),kinds='الأنواع',heavy='الأكبر حجمًا',ages='الأكوام حسب آخر تعديل',
- hd='أنظمة التشغيل والإصدارات',pd='اختر نظامك لترى ما يناسبه. وعلى Windows تصلك الإصدارات الجديدة تلقائيًا.',yours='جهازك',
+ hd='أنظمة التشغيل والإصدارات',pd='اختر نظامك لترى ما يناسبه. والإصدارات الجديدة تصلك تلقائيًا على الأنظمة الثلاثة.',yours='جهازك',
  ht='جرّب المزايا قبل التنزيل',pt='كل المزايا تعمل من أول تشغيل. غيّر أي مفتاح، وشاهد ما يحدث على الشاشة.',
  switches=[('numbers','الأرقام على المجلدات','عدد الملفات بجانب كل مجلد.'),('start','التشغيل مع Windows','يعود البرنامج كلما شغّلت الجهاز.'),
  ('menu','خيار الزر الأيمن','يضيف «اكشف المجلد» إلى قائمة أي مجلد.'),('updates','التحديث التلقائي','ينزل الإصدار الجديد وأنت بعيد عن الجهاز.')],
@@ -54,19 +54,20 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بي�
  speed=('842,000','ملف','عدّها البرنامج في ثانيتين على جهازنا. وتختلف السرعة من جهاز إلى آخر.','شاهد العدّ بالسرعة نفسها','كل جمرة 10,000 ملف'),
  check=('تأكد من الملف قبل فتحه','يتم التحقق داخل المتصفح، ولا يُرسل الملف إلى أي مكان.'),
  systems=[('win','<bdi>Windows 10</bdi> <span class="one">و<bdi>Windows 11</bdi></span>','Windows',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Windows 11</bdi> حتى الآن')],1),('mac','<bdi>macOS</bdi>','macOS',[('نوع الجهاز','<bdi>Apple silicon</bdi> و<bdi>Intel</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>macOS 26</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1),('linux','<bdi>Linux</bdi>','Linux',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Ubuntu 22.04</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1)],
- get_for='تنزيل لنظام {n}',only='الأرقام على المجلدات والتحديث التلقائي متاحان لنظام Windows فقط حتى الآن.',
+ get_for='تنزيل لنظام {n}',only='الأرقام على المجلدات متاحة لنظام Windows فقط حتى الآن.',
  first=dict(mac='انقل البرنامج إلى مجلد Applications، ثم افتحه. قد يمنعه macOS في المرة الأولى، لأنه لا يحمل توقيعًا من Apple بعد. للسماح به: افتح <bdi class="one">System Settings</bdi>، ثم <bdi class="one">Privacy &amp; Security</bdi>، ثم اضغط <bdi class="one">Open Anyway</bdi>.',
   linux='الملف لأنظمة <bdi>Ubuntu</bdi> و<bdi>Debian</bdi> و<bdi class="one">Linux Mint</bdi>. افتحه واضغط <bdi class="one">Install</bdi>، أو اكتب في <bdi>Terminal</bdi>: <code dir="ltr">sudo apt install ./RE-Arrange.deb</code>. إذا كان نظامك مختلفًا، <a href="{up}RE-Arrange-linux.tar.gz" download>نزّل الملف المضغوط</a>، ثم فك ضغطه وافتح <bdi class="one">re-arrange</bdi>.'),one='تنزيل',sum='التحقق من الملف (SHA-256)',
  h3='خفيف، ولا يغيّر ملفاتك',
  facts=[('ملفاتك في أمان','يقرأ البرنامج ملفاتك فقط. لا يحذفها، ولا ينقلها، ولا يغيّر أسماءها.'),
  ('خفيف على الجهاز','يعمل في الخلفية بهدوء، ولا يشغل المعالج عندما لا تتصفح ملفاتك. واستخدم 44 MB من الذاكرة بعد ساعتين من التشغيل.'),
- ('يحدّث نفسه','على Windows ينزل الإصدار الجديد ويحل محل القديم وأنت بعيد عن الجهاز. وإذا لم يعمل، يعود الإصدار السابق.'),
+ ('يحدّث نفسه','ينزل الإصدار الجديد ويحل محل القديم وحده، على Windows وmacOS وLinux. وإذا لم يعمل، يعود الإصدار السابق.'),
  ('خصوصيتك محفوظة','لا يرسل أي معلومة عنك أو عن ملفاتك. يتصل بالإنترنت ليبحث عن إصدار جديد فقط، ويمكنك إيقاف ذلك.'),
  ('لا يؤثر في برامجك','تظهر الأرقام في طبقة شفافة فوق النافذة، ولا يعدّل البرنامج أي برنامج آخر.'),
  ('أين تظهر الأرقام؟','في File Explorer، وفي rustyfiles، مدير الملفات المكتوب بلغة Rust مثله. أما نافذة البرنامج فتفتح أي مجلد، مهما كان المستكشف الذي تستخدمه.')],
  h4='كيف تبدأ',
  steps=[('ضع الملف في مكان ثابت، مثل مجلد Documents.',''),('افتحه مرة واحدة.','قد يعرض Windows رسالة تحذير، لأن البرنامج جديد ولا يحمل توقيعًا رقميًا بعد. اضغط More info ثم Run anyway.'),('افتح أي مجلد في File Explorer، وستجد الأرقام بجانب المجلدات.','يمكنك إغلاق نافذة البرنامج، وستبقى الأرقام.')],
- off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',foot='الخط IBM Plex Sans Arabic والأيقونات من Lucide.',made='مكتوب بلغة Rust'),
+ off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',made='مكتوب بلغة Rust.',legal='رخص المكتبات',
+ ends=dict(get='التنزيل',use='ابدأ',help='المساعدة والدعم',tour='جرّب المزايا',how='كيف تبدأ',bug='أبلغ عن مشكلة',code='الكود على GitHub')),
 en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home='Pixlorm',wide=339,
  title='RE Arrange: know what is in a folder before you open it',about='A Windows program that shows the number and kinds of files beside every folder in File Explorer.',
  h1='Know what is in a folder before you open it',p='See the number of files beside every folder. One click shows their kinds, sizes and names.',
@@ -74,7 +75,7 @@ en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home=
  alt='The panel of the folder {n}: {t} files, {k}',
  h2='Where did your space go?',p2='Every coal here is a piece of the folder. Glowing coals are new files. Ash is files nobody has changed for a long time. Click a heap to see what is in it.',
  place='My work',total=('73 GB','in 723 files'),old=('36 GB','not changed for over a year'),kinds='Kinds',heavy='Largest files',ages='Heaps by last change',
- hd='Systems and versions',pd='Choose your system to see what fits it. On Windows, new versions reach you automatically.',yours='Your computer',
+ hd='Systems and versions',pd='Choose your system to see what fits it. New versions reach you automatically on all three.',yours='Your computer',
  ht='Try the features before you download',pt='Every feature works from the first start. Flip a switch and watch the screen.',
  switches=[('numbers','Numbers on folders','The number of files beside every folder.'),('start','Start with Windows','The program comes back whenever you start your computer.'),
  ('menu','Right-click menu','Adds “Look inside” to the menu of any folder.'),('updates','Automatic updates','A new version is downloaded while you are away.')],
@@ -93,19 +94,20 @@ en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home=
  speed=('842,000','files','The program counted them in two seconds on our computer. The speed differs from one computer to the next.','Watch it at the same speed','Each coal is 10,000 files'),
  check=('Verify the file before you open it','This happens in your browser. The file is not sent anywhere.'),
  systems=[('win','<span class="one">Windows 10</span> <span class="one">&amp; Windows 11</span>','Windows',[('Computer','64-bit'),('Program version',None),('Tested on','Windows 11 so far')],1),('mac','macOS','macOS',[('Computer','Apple silicon and Intel'),('Program version',None),('Tested on','macOS 26'),('What you get','The window and the right-click entry')],1),('linux','Linux','Linux',[('Computer','64-bit'),('Program version',None),('Tested on','Ubuntu 22.04'),('What you get','The window and the right-click entry')],1)],
- get_for='Download for {n}',only='The numbers on folders and automatic updates are only available for Windows so far.',
+ get_for='Download for {n}',only='The numbers on folders are only available for Windows so far.',
  first=dict(mac='Move the program to Applications, then open it. macOS may stop it the first time, because it has no signature from Apple yet. To allow it, open <bdi class="one">System Settings</bdi>, then <bdi class="one">Privacy &amp; Security</bdi>, and choose <bdi class="one">Open Anyway</bdi>.',
   linux='This file is for Ubuntu, Debian and <span class="one">Linux Mint</span>. Open it and choose <span class="one">Install</span>, or type in Terminal: <code>sudo apt install ./RE-Arrange.deb</code>. On another system, <a href="{up}RE-Arrange-linux.tar.gz" download>download the archive</a>, unpack it and open <span class="one">re-arrange</span>.'),one='Download',sum='Verify the file (SHA-256)',
  h3='Light, and it never changes your files',
  facts=[('Your files are safe','The program only reads your files. It never deletes, moves or renames them.'),
  ('Easy on your computer','It runs quietly in the background and leaves the processor alone while you are not browsing. It used 44 MB of memory after running for two hours.'),
- ('It updates itself','On Windows, a new version is downloaded and replaces the old one while you are away. If it does not work, the previous version comes back.'),
+ ('It updates itself','A new version is downloaded and replaces the old one by itself, on Windows, macOS and Linux. If it does not work, the previous version comes back.'),
  ('Your privacy is kept','It sends nothing about you or your files. It goes online only to look for a new version, and you can turn that off.'),
  ('Your other programs stay as they are','The numbers appear on a clear layer above the window. No other program is changed.'),
  ('Where do the numbers appear?','In File Explorer, and in rustyfiles, a file manager written in Rust like this one. The window opens any folder, whichever file manager you use.')],
  h4='Getting started',
  steps=[('Keep the file somewhere permanent, such as Documents.',''),('Open it once.','Windows may show a warning, because the program is new and has no digital signature yet. Choose More info, then Run anyway.'),('Open any folder in File Explorer. The numbers are beside the folders.','You can close the window. The numbers stay.')],
- off='To remove the program, turn off its features in its window, then delete the file.',foot='Set in IBM Plex Sans Arabic, with icons from Lucide.',made='Written in Rust'))
+ off='To remove the program, turn off its features in its window, then delete the file.',made='Written in Rust.',legal='Library licences',
+ ends=dict(get='Download',use='Get started',help='Help and support',tour='Try the features',how='How to begin',bug='Report a problem',code='Code on GitHub')))
 LOGO=dict(
  win='<path d="M1 1h10.500v10.500H1zM12.500 1H23v10.500H12.500zM1 12.500h10.500V23H1zM12.500 12.500H23V23H12.500z"/>',
  mac='<path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>',
@@ -190,7 +192,13 @@ for l,t in T.items():
     steps=''.join(f'\n          <li><button type="button"{" aria-current=step" if n==0 else ""}>{ico(STEP[n])}<b>{e(a)}</b>{"<small>"+e(b)+"</small>" if b else ""}</button></li>' for n,(a,b) in enumerate(t['steps']))
     a,b,c=t['support']
     thanks=f'<aside class="wrap support"><div><b>{e(a)}</b><p>{e(b)}</p></div><a href="{e(SUPPORT)}" target="_blank" rel="noopener"><img src="{u}pics/ko-fi.webp" alt="" width="132" height="106">{e(c)}</a></aside>\n' if SUPPORT else ''
-    code=f'<a class="code" href="{e(GITHUB)}" target="_blank" rel="noopener"><span>{MARK}<i>GitHub</i></span><span>{ico("star")}'+(f'<bdi>{STARS:,}</bdi>' if STARS else f'<i>{t["star"]}</i>')+'</span></a>\n      ' if GITHUB else ''
+    code=f'<a class="code" href="{e(GITHUB)}" target="_blank" rel="noopener"><span>{MARK}<i>GitHub</i></span><span class="stars">{ico("star")}<i>{t["star"]}</i><bdi>{STARS or ""}</bdi></span></a>\n      ' if GITHUB else ''
+    # Where the page ends: what a visitor may still want, and only what is really there.
+    d=t['ends']; out=' target="_blank" rel="noopener"'
+    group=lambda name,links: f'<div><b>{e(name)}</b><ul>'+''.join(f'<li>{a}</li>' for a in links if a)+'</ul></div>'
+    ends=group(d['get'],[f'<a href="{u}{FILE[k]}" download>{logo(k)}<bdi>{n}</bdi></a>' for k,n in (('win','Windows'),('mac','macOS'),('linux','Linux')) if k in READY])
+    ends+=group(d['use'],[f'<a href="#try">{e(d["tour"])}</a>',f'<a href="#start">{e(d["how"])}</a>',f'<a href="{u}RE-Arrange.exe.sha256">{e(t["sum"])}</a>'])
+    ends+=group(d['help'],[GITHUB and f'<a href="{e(GITHUB)}/issues"{out}>{e(d["bug"])}</a>',GITHUB and f'<a href="{e(GITHUB)}"{out}>{e(d["code"])}</a>',SUPPORT and f'<a href="{e(SUPPORT)}"{out}>{e(t["support"][2])}</a>'])
     page=f'''<!doctype html>
 <html lang="{l}" dir="{t['dir']}">
 <head>
@@ -266,7 +274,7 @@ for l,t in T.items():
         </div>
       </div>
     </div>
-    <div class="part">
+    <div class="part" id="try">
       <h2>{e(t['ht'])}</h2>
       <p>{e(t['pt'])}</p>
       <div class="try">
@@ -312,7 +320,7 @@ for l,t in T.items():
 </section>
 <section class="gold">
   <div class="wrap">
-    <div class="start">
+    <div class="start" id="start">
       <h2>{e(t['h4'])}</h2>
       <div class="try">
         <div>
@@ -336,7 +344,11 @@ for l,t in T.items():
   </div>
 </section>
 </div>
-{thanks}<footer class="wrap">{saud("end-mark")}<span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['foot'])}</a><a href="{u}RE-Arrange.exe.sha256">{e(t['sum'])}</a></footer>
+{thanks}<footer class="wrap">
+  <div class="who">{saud("end-mark")}<a class="home" href="{HOME}" target="_blank" rel="noopener"><img src="{u}pics/pixlorm-{l}.svg" alt="{t['home']}" width="{t['wide']}" height="60"></a></div>
+  <nav>{ends}</nav>
+  <p><span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['legal'])}</a><span class="now">{NOW}</span></p>
+</footer>
 </body>
 </html>
 '''

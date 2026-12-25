@@ -25,3 +25,24 @@ for (const folder of folders) {
     if (isTrusted && matchMedia("(max-width: 760px)").matches) panel.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
 }
+
+// How many stars the code has. The page may not call other sites, so the platform it
+// lives on asks GitHub and answers here; anywhere else what the page came with stays.
+{
+  const shown = document.querySelector(".stars bdi");
+  let asked = 0;
+  const ask = async () => {
+    if (document.hidden || Date.now() - asked < 60000) return;
+    asked = Date.now();
+    try {
+      const reply = await fetch("/_px/stars.json");
+      const { stars } = reply.ok ? await reply.json() : {};
+      if (stars > 0) shown.textContent = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(stars).toLowerCase();
+      else if (stars === 0) shown.textContent = "";
+    } catch { /* no answer: nothing changes */ }
+  };
+  if (shown && location.hostname !== "localhost") {
+    ask();
+    document.addEventListener("visibilitychange", ask);
+  }
+}
