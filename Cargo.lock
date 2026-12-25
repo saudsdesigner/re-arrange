@@ -2596,7 +2596,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "dirs",
  "iced",
@@ -2612,7 +2612,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "rayon",
  "rustc-hash 2.1.5",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange-glass"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "re-arrange-core",
  "windows",
@@ -2632,7 +2632,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange-update"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",

@@ -1,2 +1,2 @@
-الإصدار الأول.
-The first version.
+التحديث التلقائي صار يشتغل على Windows وmacOS وLinux.
+Automatic updates now work on Windows, macOS and Linux.

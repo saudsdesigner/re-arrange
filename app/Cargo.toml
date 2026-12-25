@@ -6,6 +6,7 @@ description = "See what is inside a folder before you open it"
 
 [dependencies]
 re-arrange-core = { path = "../core" }
+re-arrange-update = { path = "../update" }
 # Drawn on the CPU with tiny-skia: no browser engine and no GPU context to keep in memory.
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "thread-pool", "x11", "wayland", "advanced", "canvas"] }
 rfd = "0.15"
@@ -14,7 +15,6 @@ sys-locale = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 re-arrange-glass = { path = "../glass" }
-re-arrange-update = { path = "../update" }
 winreg = "0.55"
 
 [target.'cfg(windows)'.build-dependencies]

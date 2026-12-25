@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
-      - run: cargo test --release -p re-arrange -p re-arrange-core
+      - run: cargo test --release -p re-arrange -p re-arrange-core -p re-arrange-update
       - run: bash packaging/macos.sh out
       - name: start it for real
         run: |
@@ -45,6 +45,8 @@ jobs:
           screencapture -x shots/screen.png
           ps -o rss=,%cpu=,comm= -p "$(pgrep -x re-arrange | head -1)" | tee shots/weight.txt
           pkill -x re-arrange
+      - name: let it renew itself
+        run: bash packaging/try-update.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: macos, path: "out/RE-Arrange.dmg\nshots" }
@@ -57,7 +59,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev xvfb openbox imagemagick desktop-file-utils
-      - run: cargo test --release -p re-arrange -p re-arrange-core
+      - run: cargo test --release -p re-arrange -p re-arrange-core -p re-arrange-update
       - run: desktop-file-validate packaging/re-arrange.desktop
       - run: bash packaging/linux.sh out
       - name: start it for real
@@ -78,6 +80,10 @@ jobs:
           sleep 5; kill -0 $program; kill $program
           sh "try/RE Arrange/add-to-menu.sh" && desktop-file-validate ~/.local/share/applications/re-arrange.desktop
           sudo apt-get remove -y re-arrange && ! test -e /usr/bin/re-arrange
+      - name: let it renew itself
+        run: |
+          Xvfb :10 -screen 0 1400x900x24 & sleep 2
+          DISPLAY=:10 bash packaging/try-update.sh
       - name: install and start it on other systems
         run: |
           for system in ubuntu:24.04 debian:12; do

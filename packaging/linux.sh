@@ -33,7 +33,7 @@ Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$deb/usr" | cut -f1)
 Depends: libc6 (>= 2.35), libgcc-s1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0
-Recommends: libwayland-client0, xdg-desktop-portal, xdg-utils
+Recommends: curl | wget, libwayland-client0, xdg-desktop-portal, xdg-utils
 Description: See what is inside a folder before you open it
  Shows how many files a folder holds, of which kinds, how big and how old they
  are. It only reads: it never changes, moves or deletes a file.

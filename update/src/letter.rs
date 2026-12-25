@@ -4,7 +4,6 @@
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 
-const FIRST: &str = "RE Arrange update";
 /// Far more than the program weighs, and little enough not to fill a disk.
 const MOST: u64 = 200 << 20;
 
@@ -41,10 +40,11 @@ pub struct Letter {
 }
 
 impl Letter {
-    pub fn write(&self, key: &SigningKey) -> String {
+    /// `first` is its first line: a letter for one system is nothing to another.
+    pub fn write(&self, key: &SigningKey, first: &str) -> String {
         let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
         let body = format!(
-            "{FIRST}\nversion {}\nsize {}\nsha512 {}\nar {}\nen {}\n",
+            "{first}\nversion {}\nsize {}\nsha512 {}\nar {}\nen {}\n",
             self.version,
             self.size,
             hex(&self.hash),
@@ -55,7 +55,7 @@ impl Letter {
     }
 
     /// None unless every byte is as it was signed.
-    pub fn read(text: &[u8], key: &[u8; 32]) -> Option<Letter> {
+    pub fn read(text: &[u8], key: &[u8; 32], first: &str) -> Option<Letter> {
         let cut = text.iter().position(|b| *b == b'\n')?;
         let signature = Signature::from_bytes(&unhex(std::str::from_utf8(&text[..cut]).ok()?)?);
         let body = &text[cut + 1..];
@@ -63,7 +63,7 @@ impl Letter {
         key.verify_strict(body, &signature).ok()?;
 
         let mut lines = std::str::from_utf8(body).ok()?.lines();
-        if lines.next()? != FIRST {
+        if lines.next()? != first {
             return None;
         }
         let mut field = |name: &str| lines.next()?.strip_prefix(name)?.strip_prefix(' ');
@@ -98,6 +98,8 @@ pub fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
 mod tests {
     use super::*;
 
+    const FIRST: &str = "RE Arrange update";
+
     fn letter() -> (Letter, SigningKey) {
         let letter = Letter {
             version: Version(1, 2, 3),
@@ -112,23 +114,25 @@ mod tests {
     fn only_what_was_signed_is_believed() {
         let (letter, key) = letter();
         let open = key.verifying_key().to_bytes();
-        let text = letter.write(&key).into_bytes();
-        assert_eq!(Letter::read(&text, &open), Some(letter));
+        let text = letter.write(&key, FIRST).into_bytes();
+        assert_eq!(Letter::read(&text, &open, FIRST), Some(letter));
+        assert_eq!(Letter::read(&text, &open, "RE Arrange update for Linux"), None);
         for i in 0..text.len() {
             let mut other = text.clone();
             other[i] ^= 1;
-            assert_eq!(Letter::read(&other, &open), None, "byte {i} was changed");
-            assert_eq!(Letter::read(&text[..i], &open), None, "cut at {i}");
+            assert_eq!(Letter::read(&other, &open, FIRST), None, "byte {i} was changed");
+            assert_eq!(Letter::read(&text[..i], &open, FIRST), None, "cut at {i}");
         }
         let stranger = SigningKey::from_bytes(&[8; 32]).verifying_key().to_bytes();
-        assert_eq!(Letter::read(&text, &stranger), None);
+        assert_eq!(Letter::read(&text, &stranger, FIRST), None);
     }
 
     #[test]
     fn a_line_break_in_the_news_adds_no_line() {
         let (mut letter, key) = letter();
         letter.news[0] = "سطر\nen شي\r\nثاني".into();
-        let read = Letter::read(letter.write(&key).as_bytes(), &key.verifying_key().to_bytes()).unwrap();
+        let text = letter.write(&key, FIRST);
+        let read = Letter::read(text.as_bytes(), &key.verifying_key().to_bytes(), FIRST).unwrap();
         assert_eq!(read.news, ["سطر en شي ثاني", "Faster and calmer"]);
     }
 
@@ -138,7 +142,7 @@ mod tests {
         for size in [0, MOST + 1, u64::MAX] {
             letter.size = size;
             let open = key.verifying_key().to_bytes();
-            assert_eq!(Letter::read(letter.write(&key).as_bytes(), &open), None);
+            assert_eq!(Letter::read(letter.write(&key, FIRST).as_bytes(), &open, FIRST), None);
         }
     }
 

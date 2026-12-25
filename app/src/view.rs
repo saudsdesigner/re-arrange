@@ -496,10 +496,17 @@ fn options(app: &App) -> El<'_> {
             t("التحديث التلقائي", "Automatic updates"),
             on,
             Message::Updates,
-            t(
-                "الإصدار الجديد ينزل ويتركّب وأنت بعيد عن الجهاز",
-                "New versions are put in place while you are away",
-            ),
+            if cfg!(windows) {
+                t(
+                    "الإصدار الجديد ينزل ويتركّب وأنت بعيد عن الجهاز",
+                    "New versions are put in place while you are away",
+                )
+            } else {
+                t(
+                    "الإصدار الجديد ينزل ويتركّب لحاله",
+                    "New versions are put in place by themselves",
+                )
+            },
         ));
     }
     let wide = |words: String, look: (Color, Color, Color), say: Option<Message>| {

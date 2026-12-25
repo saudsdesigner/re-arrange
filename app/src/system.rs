@@ -16,6 +16,16 @@ pub fn argument(raw: &str) -> PathBuf {
     path.into()
 }
 
+/// Where this program was started from. Asked for once at the very start: Linux tells of
+/// the place it is in now, and an update moves it aside while it still runs.
+pub fn exe() -> io::Result<PathBuf> {
+    static EXE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    match EXE.get() {
+        Some(exe) => Ok(exe.clone()),
+        None => std::env::current_exe().map(|exe| EXE.get_or_init(|| exe).clone()),
+    }
+}
+
 /// Where a reader who likes the program can support it. Without a page there is no button.
 pub const SUPPORT: &str = include_str!("../../support.txt").trim_ascii();
 

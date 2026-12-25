@@ -6,13 +6,14 @@ cd "$(dirname "$0")/.."
 out=${1:?where to}; mkdir -p "$out"; out=$(cd "$out" && pwd)
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 export MACOSX_DEPLOYMENT_TARGET=11.0
-# One copy for both kinds of Mac.
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-for chip in aarch64 x86_64; do cargo build --release -p re-arrange --target $chip-apple-darwin; done
+# One copy for both kinds of Mac. A trial run may do with its own kind.
+chips=${CHIPS:-aarch64 x86_64}
+rustup target add $(printf '%s-apple-darwin ' $chips)
+for chip in $chips; do cargo build --release -p re-arrange --target $chip-apple-darwin; done
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 app="$work/disk/RE Arrange.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/icon.iconset"
-lipo -create -output "$app/Contents/MacOS/re-arrange" target/{aarch64,x86_64}-apple-darwin/release/re-arrange
+lipo -create -output "$app/Contents/MacOS/re-arrange" $(printf 'target/%s-apple-darwin/release/re-arrange ' $chips)
 icon() { sips -z "$1" "$1" brand/icon-512.png --out "$work/icon.iconset/icon_$2.png" >/dev/null; }
 for size in 16 32 128 256; do icon $size ${size}x$size; icon $((size * 2)) ${size}x$size@2x; done
 icon 512 512x512

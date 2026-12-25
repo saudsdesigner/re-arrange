@@ -41,6 +41,7 @@ const MOST: usize = 400;
 const GROW: Duration = Duration::from_millis(420);
 
 fn main() -> iced::Result {
+    let _ = system::exe();
     // The numbers over the file manager run alone, without this window or its memory.
     if std::env::args().any(|a| a == numbers::FLAG) {
         numbers::run();
@@ -54,6 +55,11 @@ fn main() -> iced::Result {
     if asked(updates::FLAG) {
         std::process::exit(updates::run(asked(updates::NOW)));
     }
+    if asked("--version") {
+        println!("RE Arrange {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    updates::hand_over();
     settle();
     let icon = window::icon::from_rgba(include_bytes!("../assets/icon-64.rgba").to_vec(), 64, 64).ok();
     iced::application(App::new, App::update, view::window)
@@ -80,7 +86,7 @@ fn settle() {
     words::set_english(system::prefers_english());
     numbers::take_over();
     let first = system::first_start();
-    let here = std::env::current_exe().is_ok_and(|exe| shell::is_enabled(&exe));
+    let here = system::exe().is_ok_and(|exe| shell::is_enabled(&exe));
     if !here && (first || shell::exists()) {
         let _ = right_click(true);
     }
@@ -289,7 +295,7 @@ impl App {
             shown: Shown::NOTHING,
             bed: canvas::Cache::new(),
             options: false,
-            menu: std::env::current_exe().is_ok_and(|exe| shell::is_enabled(&exe)),
+            menu: system::exe().is_ok_and(|exe| shell::is_enabled(&exe)),
             numbers: numbers::wanted(),
             starts: numbers::starts_with_windows(),
             updates: updates::wanted(),
@@ -614,11 +620,15 @@ impl App {
             }
             Message::Back => {
                 numbers::keep();
-                self.menu = std::env::current_exe().is_ok_and(|exe| shell::is_enabled(&exe));
+                self.menu = system::exe().is_ok_and(|exe| shell::is_enabled(&exe));
                 self.numbers = numbers::wanted();
                 self.starts = numbers::starts_with_windows();
                 self.updates = updates::wanted();
                 self.ready = updates::ready();
+                // Only on Windows is there a copy that always runs and asks every day.
+                if cfg!(not(windows)) {
+                    updates::ask_if_due();
+                }
             }
             Message::Language => {
                 let english = !words::english();
@@ -638,6 +648,7 @@ impl App {
                 _ => {}
             },
             Message::Opened(id) => {
+                updates::arrived();
                 return window::raw_id::<Message>(id).then(|window| {
                     system::wear_icon(window);
                     Task::none()
@@ -716,7 +727,7 @@ fn menu_label() -> &'static str {
 
 fn right_click(on: bool) -> std::io::Result<()> {
     if on {
-        shell::enable(&std::env::current_exe()?, menu_label())
+        shell::enable(&system::exe()?, menu_label())
     } else {
         shell::disable()
     }

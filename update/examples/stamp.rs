@@ -1,12 +1,13 @@
 //! Signs a new version. Only the maker of the program runs this.
 //!
 //!   stamp --new-key <key file>                       makes the key, prints its open half
-//!   stamp <key file> <program> <version> <ar> <en>   prints the text for `update.txt`
+//!   stamp <key file> <system> <file> <version> <ar> <en>
+//!                                                    prints the letter for windows, macos or linux
 
 use ed25519_dalek::SigningKey;
 use re_arrange_update::{
     letter::{hex, unhex},
-    Letter,
+    Letter, LINUX, MACOS, WINDOWS,
 };
 use sha2::{Digest, Sha512};
 use std::{fs, io::Write};
@@ -23,7 +24,13 @@ fn main() {
             out.write_all(hex(&secret).as_bytes()).unwrap();
             println!("{}", hex(SigningKey::from_bytes(&secret).verifying_key().as_bytes()));
         }
-        [key, program, version, ar, en] => {
+        [key, system, program, version, ar, en] => {
+            let parcel = match system {
+                "windows" => WINDOWS,
+                "macos" => MACOS,
+                "linux" => LINUX,
+                _ => panic!("windows, macos or linux"),
+            };
             let secret = unhex(&fs::read_to_string(key).unwrap()).expect("not a key");
             let program = fs::read(program).unwrap();
             let letter = Letter {
@@ -32,14 +39,14 @@ fn main() {
                 hash: Sha512::digest(&program).into(),
                 news: [ar.into(), en.into()],
             };
-            let text = letter.write(&SigningKey::from_bytes(&secret));
+            let text = letter.write(&SigningKey::from_bytes(&secret), parcel.first);
             // The programs out there only know the open half that was built into them.
             let known = unhex(include_str!("../key.txt")).expect("no open half in key.txt");
-            Letter::read(text.as_bytes(), &known).expect("key.txt is the open half of another key");
+            Letter::read(text.as_bytes(), &known, parcel.first).expect("key.txt is the open half of another key");
             print!("{text}");
         }
         _ => {
-            eprintln!("stamp --new-key <key file>\nstamp <key file> <program> <version> <ar> <en>");
+            eprintln!("stamp --new-key <key file>\nstamp <key file> <system> <file> <version> <ar> <en>");
             std::process::exit(2);
         }
     }

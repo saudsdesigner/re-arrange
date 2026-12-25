@@ -60,7 +60,7 @@ mod real {
                 let _ = key.delete_value(OLD);
             }
         }
-        if let Ok(exe) = std::env::current_exe() {
+        if let Ok(exe) = system::exe() {
             let _ = shell::take_over(&exe, menu_label());
         }
     }
@@ -72,7 +72,7 @@ mod real {
             // A copy from before an update makes way for this one.
             if !re_arrange_glass::current() {
                 re_arrange_glass::stop();
-                Command::new(std::env::current_exe()?).arg(FLAG).spawn()?;
+                Command::new(system::exe()?).arg(FLAG).spawn()?;
             }
         } else {
             re_arrange_glass::stop();
@@ -118,7 +118,7 @@ mod real {
         if !on {
             return gone(key.delete_value(NAME));
         }
-        key.set_value(NAME, &format!("\"{}\" {FLAG}", std::env::current_exe()?.display()))?;
+        key.set_value(NAME, &format!("\"{}\" {FLAG}", system::exe()?.display()))?;
         match user.open_subkey_with_flags(REFUSED, KEY_WRITE) {
             Ok(key) => gone(key.delete_value(NAME)),
             Err(_) => Ok(()),
