@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RE Arrange
+Comment=See what is inside a folder before you open it
+Comment[ar]=اعرف ما في المجلد قبل أن تفتحه
+Exec=re-arrange %f
+Icon=re-arrange
+Categories=Utility;FileTools;
+MimeType=inode/directory;
+Terminal=false

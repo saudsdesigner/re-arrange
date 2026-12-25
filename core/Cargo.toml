@@ -1,0 +1,16 @@
+[package]
+name = "re-arrange-core"
+version.workspace = true
+edition = "2021"
+description = "Read-only parallel folder inspector"
+
+[dependencies]
+rayon = "1"
+rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[dev-dependencies]
+serde_json = "1"

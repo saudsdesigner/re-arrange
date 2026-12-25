@@ -1,0 +1,8 @@
+/target
+/dist
+# Ready copies, made by release.sh and packaging/
+/site/RE-Arrange.exe
+/site/RE-Arrange.dmg
+/site/RE-Arrange-linux.tar.gz
+# The half of the key that signs updates must never be in here
+*.key

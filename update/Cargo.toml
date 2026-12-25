@@ -1,0 +1,15 @@
+[package]
+name = "re-arrange-update"
+version.workspace = true
+edition = "2021"
+description = "Signed new versions, fetched and put in place"
+
+[dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[dev-dependencies]
+getrandom = "0.3"

@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["core", "glass", "update", "app"]
+
+# The one place where the version is written.
+[workspace.package]
+version = "1.0.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+# Quick rebuilds while working on the interface.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

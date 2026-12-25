@@ -1,0 +1,24 @@
+[package]
+name = "re-arrange"
+version.workspace = true
+edition = "2021"
+description = "See what is inside a folder before you open it"
+
+[dependencies]
+re-arrange-core = { path = "../core" }
+# Drawn on the CPU with tiny-skia: no browser engine and no GPU context to keep in memory.
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "thread-pool", "x11", "wayland", "advanced", "canvas"] }
+rfd = "0.15"
+dirs = "6"
+sys-locale = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+re-arrange-glass = { path = "../glass" }
+re-arrange-update = { path = "../update" }
+winreg = "0.55"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+iced_test = "0.14"

@@ -1,0 +1,71 @@
+# Tests RE Arrange on all three systems, starts it there, takes a picture of it and
+# keeps a ready-to-run copy for each. Nothing is published from here.
+name: build
+on:
+  push:
+    # Only when the program itself changes: the free minutes of a private repository are few.
+    paths: [app/**, core/**, glass/**, update/**, packaging/**, Cargo.*, .github/workflows/**]
+  workflow_dispatch:
+concurrency: { group: build, cancel-in-progress: true }
+permissions:
+  contents: read
+env:
+  RE_ARRANGE_SHOTS: ${{ github.workspace }}/shots
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Nothing else may have to be installed to run it.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --workspace
+      - run: cargo build --release -p re-arrange
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "target/release/re-arrange.exe\nshots" }
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release -p re-arrange -p re-arrange-core
+      - run: bash packaging/macos.sh out
+      - name: start it for real
+        run: |
+          mkdir -p shots
+          open -n "out/RE Arrange.app" --args "$PWD/app"
+          sleep 12
+          pgrep -x re-arrange
+          screencapture -x shots/screen.png
+          ps -o rss=,%cpu=,comm= -p "$(pgrep -x re-arrange | head -1)" | tee shots/weight.txt
+          pkill -x re-arrange
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: macos, path: "out/RE-Arrange.dmg\nshots" }
+  linux:
+    # The oldest one there is, so that the copy runs on systems from 2022 on.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev xvfb openbox imagemagick desktop-file-utils
+      - run: cargo test --release -p re-arrange -p re-arrange-core
+      - run: desktop-file-validate packaging/re-arrange.desktop
+      - run: bash packaging/linux.sh out
+      - name: start it for real
+        run: |
+          mkdir -p shots try && tar -C try -xzf out/RE-Arrange-linux.tar.gz
+          Xvfb :9 -screen 0 1400x900x24 & sleep 2
+          export DISPLAY=:9
+          openbox & sleep 1
+          "try/RE Arrange/re-arrange" "$PWD/app" & program=$!
+          sleep 10
+          kill -0 $program
+          import -window root shots/screen.png
+          ps -o rss=,%cpu=,comm= -p $program | tee shots/weight.txt
+          kill $program
+          sh "try/RE Arrange/add-to-menu.sh" && desktop-file-validate ~/.local/share/applications/re-arrange.desktop
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: linux, path: "out/RE-Arrange-linux.tar.gz\nshots" }
