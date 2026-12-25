@@ -1,94 +1,95 @@
-<img src="brand/icon-512.png" width="128" alt="RE Arrange">
+<p align="center"><b>English</b> | <a href="README.ar.md">العربية</a></p>
 
-# RE Arrange
+<p align="center">
+  <a href="https://re-arrange.pixlorm-des.com/en/"><img src="docs/banner.png" alt="RE Arrange: know what is in a folder before you open it" width="100%"></a>
+</p>
 
-اعرف وش داخل أي مجلد قبل ما تفتحه. تنقر عليه نقرة وحدة، وتعرف كم ملف فيه وأنواعها وحجمها.
+<h3 align="center">
+  <a href="https://re-arrange.pixlorm-des.com/en/">Website</a> &nbsp;·&nbsp;
+  <a href="#download">Download</a>
+</h3>
 
-كل مجلد له **بصمة**: حواف أوراقه طالعة منه. لون الورقة هو نوع الملفات، وطولها هو ثقلها. وإذا المجلد فيه 28 ملف أو أقل، كل ورقة تمثّل ملف واحد.
+RE Arrange shows you what is inside a folder **before you open it**. See the number of files beside every folder; one click shows their kinds, sizes and names. It is written in Rust, and it only reads your files.
 
-## الأرقام داخل مدير الملفات (ويندوز)
+## Download
 
-شغّل `RE Arrange.exe` مرة وحدة، وكل المزايا تتفعل لحالها: الأرقام على المجلدات، والتشغيل مع ويندوز، وخيار الزر الأيمن. الأرقام تشتغل في الخلفية، فتقدر تقفل النافذة. واللي تطفيه من مفتاحه يبقى مطفي. وإذا نقلت البرنامج لمكان ثاني، افتحه مرة من مكانه الجديد.
+| System | File | Tested on |
+| --- | --- | --- |
+| **Windows 10 and 11** | [RE-Arrange.exe](https://re-arrange.pixlorm-des.com/RE-Arrange.exe) · one 5 MB file, nothing to install | Windows 11 |
+| **macOS** (Apple silicon and Intel) | [RE-Arrange.dmg](https://re-arrange.pixlorm-des.com/RE-Arrange.dmg) | macOS 26 |
+| **Ubuntu, Debian, Linux Mint** | [RE-Arrange.deb](https://re-arrange.pixlorm-des.com/RE-Arrange.deb) | Ubuntu 22.04 |
+| **Other Linux** | [RE-Arrange-linux.tar.gz](https://re-arrange.pixlorm-des.com/RE-Arrange-linux.tar.gz) | |
 
-بعدها تصفّح مجلداتك عادي في مستكشف ويندوز أو rustyfiles:
+The numbers on folders are available on **Windows only** so far. macOS and Linux get the window and the right-click entry.
 
-- جنب كل مجلد دائرة هادية فيها ألوان أنواع ملفاته، ومعها العدد.
-- وقّف الماوس على مجلد لحظة، وتطلع أنواعه وعددها بدون ما تنقر.
-- نقرة على المجلد تكبّر الدائرة وتفتّح مثل الشمسة في المخطوطات القديمة: كل نوع له بتلات بقد حصته من المجلد، وكل ملف شعاع حولها. والشعاع الأطول ملفه أثقل.
-- حرّك الماوس حول القرص وتنفتح معاينة الملف في وسطه. ولف العجلة عليه وتمشي ملف ملف.
-- كل نوع له بطاقة فيها عدده وحجمه، ومليانة بقد حصته. مرّ عليها، أو على بتلاتها، وتضوي. انقرها وتطلع ملفات هالنوع من كل المجلدات الداخلية، ومعها امتداداتها. وانقر الامتداد وتشوف ملفاته فقط. ونقرة ثانية ترجع الكل.
-- القائمة تحت فيها صورة مصغرة لكل ملف. مررها بالعجلة، أو اسحب الشريط اللي جنبها.
-- نقرة على ملف تثبّته في القرص، ونقرة ثانية تفكّه. ونقرتين تفتحه. ولما توقف عليه يطلع له زرين: واحد يفتحه، وواحد يوريك مكانه في المجلد.
-- ثلاث علامات تطلع لحالها إذا المجلد يستاهل انتباهك، وتنقرها وتشوف ملفاتها:
-  - **جديد**: كم ملف وصل من آخر مرة فتحت المجلد، ويطلع جنب المجلد مثل ‎`+4`.
-  - **متنكّر**: برنامج اسمه يوهمك إنه صورة أو مستند، مثل `photo.jpg.exe`. تقرأ الاسم فقط، وما تغني عن برنامج الحماية.
-  - **سحابة**: ملفات ما تفتح بدون إنترنت، وعددها وحجمها.
-- تقدر تدخل المجلدات الداخلية من اللوحة نفسها. واللوحة تبقى مفتوحة لين تقفلها من ✕ أو تختار شي ثاني.
-- الأيقونة جنب الساعة فيها: تشغيلها مع ويندوز، وإيقافها.
+<details>
+<summary><b>Your system warns you the first time?</b></summary>
 
-وتقدر توقفها وتشغلها من مفتاح «الأرقام على المجلدات» في نافذة البرنامج. ولو طاحت لأي سبب، ويندوز يرجّعها. في ماك ولينكس ما هي موجودة للحين، والنافذة نفسها فقط.
+The program is new and has no paid digital signature yet.
 
-الأرقام مرسومة على نافذة شفافة فوق مدير الملفات. تعرف أماكن الصفوف من UI Automation، وهي الواجهة الرسمية لقارئات الشاشة، فما يدخل أي كود داخل مدير الملفات.
+- **Windows:** choose **More info**, then **Run anyway**.
+- **macOS:** move it to Applications and open it. If macOS stops it, go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 
-## نافذة البرنامج: المجمرة
+You can [check the Windows file against its SHA-256](https://re-arrange.pixlorm-des.com/RE-Arrange.exe.sha256) before you open it.
+</details>
 
-تعطيك الصورة الكاملة لأي مجلد أو قرص: وش الثقيل، ووش المنسي.
+## One click opens the folder
 
-- مساحة المجلد مقسومة على 200 جمرة تقريباً، وملفاته أكوام حسب آخر تعديل. الجديد منوّر، والقديم رماد.
-- انقر كومة، وتطلع ملفاتها تحت من الأثقل للأخف. ونقرة ثانية ترجع الكل.
-- الجملة الذهبية فوق تقول لك كم حجم الملفات اللي ما تعدّلت من أكثر من سنة. انقرها وتشوفها.
-- الأنواع على جنب، وكل نوع بحجمه. انقر النوع ويتصفّى كل شي عليه، حتى الأكوام.
-- «يمكن مكررة» تجمع الملفات اللي لها نفس الاسم والحجم. تأكد منها قبل ما تحذف شي.
-- «المجلدات» فيها بصمة كل مجلد وحجمه. انقر المجلد وتدخل داخله.
-- انقر أي ملف ويوريك مكانه في مدير الملفات. واللي مكتوب جنبه «تبع برنامج» لا تحذفه بيدك.
+Each petal is a kind of file, sized by its share of the folder. Each ray around it is a file, and the longer the ray, the heavier the file.
 
-من الزر «شغّالة في الخلفية» فوق تطلع لك المفاتيح: الأرقام، والتشغيل مع ويندوز، وخيار الزر الأيمن، واللغة (عربي أو إنجليزي). خيار الزر الأيمن في ويندوز 11 تلقاه تحت «Show more options».
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="site/pics/panel-en-1.webp" alt="A folder of 121 files: images and design files"></td>
+    <td width="33%" valign="top"><img src="site/pics/panel-en-0.webp" alt="A folder of 9 files: archives, video and design"></td>
+    <td width="33%" valign="top"><img src="site/pics/panel-en-2.webp" alt="A folder of 70 documents"></td>
+  </tr>
+</table>
 
-ومن لوحة المفاتيح: Backspace يطلع للمجلد اللي فوق، وEsc يلغي التصفية، وF5 يفحص من جديد.
+## Where did your space go?
 
-## وش ما تسويه
+The window cuts a folder into coals and heaps them by the last time each file changed. Glowing coals are new files; ash is files nobody has touched for a long time. Click a heap to see what is in it.
 
-تقرأ أسماء الملفات وأحجامها. وعشان تعرف الجديد، تحفظ على جهازك وقت آخر زيارة لكل مجلد فتحته، برقم بدل اسمه. ولما تعاين ملف أو تطلع صورته في القائمة، تطلب صورته المصغرة من ويندوز، والملف النصي تقرأ أول أسطره. ما تعدّل أي ملف، ولا ترسل عنك ولا عن ملفاتك شي، ولا تنزّل الملفات المحفوظة في السحابة. وتتصل بالإنترنت لشي واحد: تسأل مرة في اليوم إذا فيه إصدار جديد، وتقدر توقفها. والمجلدات المحمية تتخطاها وتقول لك عنها.
+![The RE Arrange window](site/pics/window-en-2.webp)
 
-## التحديثات
+## Three marks that deserve a look
 
-مرة في اليوم تسأل الأداة عن إصدار جديد، على ويندوز وماك ولينكس. إذا لقته تنزّله، وتتأكد من توقيعه، ثم تبدّل نفسها. وإذا الجديد ما اشتغل يرجع القديم لحاله.
+<table>
+  <tr>
+    <th width="33%">New since your last visit</th>
+    <th width="33%">Program in disguise</th>
+    <th width="33%">Only in the cloud</th>
+  </tr>
+  <tr>
+    <td valign="top">Files that arrived after you last opened the folder.</td>
+    <td valign="top">A program named like a picture or a document, such as <code>photo.jpg.exe</code>. It reads the name only and does not replace your antivirus.</td>
+    <td valign="top">Files that need the internet to open: how many, and how large.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="site/pics/sign-en-new.webp" alt="The mark for new files"></td>
+    <td valign="top"><img src="site/pics/sign-en-poses.webp" alt="The mark for a program in disguise"></td>
+    <td valign="top"><img src="site/pics/sign-en-away.webp" alt="The mark for files in the cloud"></td>
+  </tr>
+</table>
 
-- **ويندوز:** تسأل كل يوم حتى لو ما فتحت النافذة، وتنتظر لين تبعد عن الجهاز دقيقة قبل ما تبدّل.
-- **ماك:** تسأل إذا فتحت البرنامج. لازم يكون في مجلد Applications، لأن اللي يشتغل من داخل ملف التنزيل نفسه ما يقدر يتبدّل.
-- **لينكس:** تسأل إذا فتحت البرنامج. نسخة المجلد تتبدّل في مكانها. ونسخة `.deb` ما تلمس ملفات النظام ولا تطلب كلمة مرور: الجديد ينحط في `~/.local/share/RE Arrange`، والبرنامج المثبّت يفتحه لحاله.
+## Light and safe
 
-كل نظام له رسالة موقّعة خاصة فيه (`update.txt` و`update-macos.txt` و`update-linux.txt`)، وما يقبل رسالة نظام ثاني.
+- **Fast:** it counted 842,000 files in two seconds on our computer. Yours will depend on your computer and disk.
+- **Your files are safe:** it never changes, moves, renames or deletes them, and it does not download files kept in the cloud.
+- **Private:** it sends nothing about you or your files. It goes online only to look for a new version, and you can turn that off.
+- **Updates itself** on all three systems, checks the signature first, and goes back to the previous version if the new one does not work.
+- **No other program is changed:** the numbers are drawn on a clear layer above File Explorer.
 
-عشان تطلّع إصدار جديد للناس:
-
-1. ارفع رقم `version` في `Cargo.toml`، هذا المكان الوحيد للرقم.
-2. اكتب وش الجديد في `update/news.txt`: السطر الأول عربي والثاني إنجليزي.
-3. ارفع الكود لـ GitHub بـ `git push`، وانتظر لين يخلص البناء في صفحة Actions (تقريباً 8 دقايق). هناك تنبني نسختا ماك ولينكس وتنحفظ في فرع `ready`.
-4. شغّل `bash release.sh`، ويطلع لك `dist/re-arrange.zip` وفيه النسخ الثلاث. إذا قال لك `WITHOUT macOS and Linux` فالبناء ما خلص، أو الكود تغيّر بعده.
-5. ارفع الملف في مستودعك في بيكسلورم (`pixlorm-des.com/repo`) من زر «ارفع إصدارًا جديدًا» في صفحة مشروع RE Arrange، ثم اعتمد الإصدار. لا تحذف المشروع: القديم يبقى شغّال لين تعتمد الجديد، ونجومه ومشاهداته تبقى.
-
-- `update/home.txt` فيه عنوان الموقع، ويبدأ بـ `https://` وينتهي بـ `/`. لازم ينكتب قبل أول نسخة تنشرها، لأن النسخ القديمة تسأل نفس العنوان دايم.
-- مفتاح التوقيع محفوظ برا المشروع في `~/.re-arrange/update.key`. لا ترفعه ولا ترسله لأحد، واحفظ منه نسخة: إذا ضاع ما تقدر توصّل تحديث لأي أحد عنده الأداة. ونصفه المفتوح في `update/key.txt`.
-- أول مرة تسوي المفتاح: `cargo run -p re-arrange-update --example stamp -- --new-key ~/.re-arrange/update.key`، والسطر اللي يطلع حطه في `update/key.txt`.
-
-## البناء
+## Build from source
 
 ```
 cargo build --release -p re-arrange
 cargo test
 ```
 
-- `core/`: محرك الفحص وخيار الزر الأيمن.
-- `glass/`: الأرقام فوق مدير الملفات، مرسومة بـ Direct2D وDirectComposition.
-- `update/`: التحديثات: السؤال عن الجديد، والتأكد من التوقيع، والتبديل.
-- `site/`: صفحة الأداة. `page.py` يكتب الصفحتين، و`licences.py` يكتب رخص المكتبات. `live.js` للجمر، و`try.js` للأقسام التي يجربها الزائر والنقر التلقائي.
-- `github.txt`: رابط الكود في الشريط العلوي والفوتر. إذا فضيته يختفي الزر وروابط GitHub، و`release.sh` يوقف إذا المستودع ما يفتح للناس. وعدد النجوم تجيبه بيكسلورم للصفحة من `/_px/stars.json`.
-- `support.txt`: رابط زر «ادعم الأداة» في البرنامج والصفحة. فرّغ الملف ويختفي الزر. وشعار Ko-fi على الزر من صفحتهم الرسمية `more.ko-fi.com/brand-assets`، بشكله وألوانه بدون تغيير.
-- `packaging/try-update.sh`: يجرّب التحديث فعلياً على ماك ولينكس في GitHub: نسخة قديمة تبدّل نفسها، وملف مغشوش ينرفض، ونسخة خربانة ترجع اللي قبلها.
-- `packaging/`: تجهيز نسخة ماك (`RE-Arrange.dmg`) ونسختي لينكس: `RE-Arrange.deb` لـ Ubuntu وDebian وMint، ويتعرف عليه مستودع بيكسلورم، و`RE-Arrange-linux.tar.gz` لباقي الأنظمة. `release.sh` ياخذهم من فرع `ready` ويحطهم في الصفحة لحاله.
-- `app/`: الواجهة، مكتوبة بـ Rust عن طريق مكتبة iced.
-- `brand/`: الشعار والأيقونة، فيكتور وصورة.
-- `.github/workflows/build.yml`: يبني نسخ ويندوز وماك ولينكس لما ترفع المشروع على GitHub، ويشغّلها على أجهزة حقيقية هناك ويصوّرها. ما ينشر شي، ونسختا ماك ولينكس يحفظهم في فرع `ready`. المستودع خاص، ودقايق البناء المجانية فيه محدودة، فما يبني إلا لما يتغيّر البرنامج نفسه.
+How the project is laid out and how a new version is released: [BUILDING.md](BUILDING.md).
 
-الخط IBM Plex Sans Arabic والأيقونات من Lucide، ورخصهم في `app/assets`.
+## Help and support
+
+[Report a problem](https://github.com/saudsdesigner/re-arrange/issues) · [Support this tool on Ko-fi](https://ko-fi.com/saudsdesigner) · [More from Pixlorm](https://pixlorm-des.com/repo/sauds_designer)
+
+Font: IBM Plex Sans Arabic. Icons: Lucide. Their licences are in [`app/assets`](app/assets), and those of the libraries are [listed on the website](https://re-arrange.pixlorm-des.com/licences.txt).
