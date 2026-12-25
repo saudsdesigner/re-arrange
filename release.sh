@@ -53,6 +53,8 @@ if git fetch -q origin ready 2>/dev/null && from=$(git show FETCH_HEAD:from.txt)
 else
   echo "WITHOUT macOS and Linux: push first and wait for the build on GitHub to finish"
 fi
+# What the Releases page on GitHub holds these files to (.github/workflows/release.yml).
+(cd site && for f in RE-Arrange.exe $others; do if [ -f "$f" ]; then sha256sum "$f"; fi; done > SHA256SUMS)
 # The page may point to the code only when a stranger can open it, and shows how many stars it has.
 code=$(tr -d '[:space:]' < github.txt)
 if [ -n "$code" ]; then

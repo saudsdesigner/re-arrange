@@ -1,2 +1,2 @@
-التحديث التلقائي صار يشتغل على Windows وmacOS وLinux.
+أصبح التحديث التلقائي يعمل على Windows وmacOS وLinux.
 Automatic updates now work on Windows, macOS and Linux.

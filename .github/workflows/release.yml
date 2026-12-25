@@ -1,0 +1,62 @@
+name: release
+# The "Releases" page. Nothing is built here: the copies the website serves are fetched, held
+# to the checksums in site/SHA256SUMS (written by release.sh), and attached as they are.
+# Run it by hand, once a new version is live on the website.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published copies and check them
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          tr -d '\r' < site/update.txt | grep -qx "version $version"
+          site=$(tr -d '[:space:]' < update/home.txt)
+          mkdir out && tr -d '\r' < site/SHA256SUMS > out/SHA256SUMS
+          cd out
+          for f in RE-Arrange.exe RE-Arrange.dmg RE-Arrange.deb RE-Arrange-linux.tar.gz; do
+            grep -qE "[ *]$f\$" SHA256SUMS
+            curl -sSfL --retry 3 -o "$f" "$site$f"
+          done
+          sha256sum -c SHA256SUMS
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ar=$(sed -n 1p update/news.txt | tr -d '\r')
+          en=$(sed -n 2p update/news.txt | tr -d '\r')
+          site=$(tr -d '[:space:]' < update/home.txt)
+          cat > notes.md <<NOTES
+          ## What's new
+
+          $en
+
+          | System | File |
+          | --- | --- |
+          | Windows 10 and 11 | \`RE-Arrange.exe\`: a single file, nothing to install |
+          | macOS (Apple silicon and Intel) | \`RE-Arrange.dmg\` |
+          | Ubuntu, Debian, Linux Mint | \`RE-Arrange.deb\` |
+          | Other Linux | \`RE-Arrange-linux.tar.gz\` |
+
+          The numbers on folders are available on Windows only so far. The program is new and not yet signed, so Windows and macOS warn before the first run. \`SHA256SUMS\` lets you check a file.
+
+          [Website](${site}en/)
+
+          <div dir="rtl">
+
+          ## ما الجديد
+
+          $ar
+
+          الأرقام على المجلدات متاحة حاليًا على Windows فقط. والبرنامج جديد لا يحمل توقيعًا رقميًا بعد، لذلك يظهر تحذير في Windows وmacOS قبل أول تشغيل. ويمكنك التحقق من أي ملف بمقارنة بصمته بما في \`SHA256SUMS\`.
+
+          [الموقع]($site)
+
+          </div>
+          NOTES
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "RE Arrange $VERSION" --notes-file notes.md --latest

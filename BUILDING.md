@@ -30,6 +30,7 @@ Each system has its own signed letter (`update.txt`, `update-macos.txt`, `update
 3. `git push` and wait for the build on the Actions page (about 8 minutes).
 4. Run `bash release.sh`; it makes `dist/re-arrange.zip` with all three systems. `WITHOUT macOS and Linux` means the build has not finished, or the code changed after it.
 5. On the Pixlorm project page choose "upload a new version", then approve it. Never delete the project: the old version stays online until the new one is approved.
+6. Once it is live, commit and push the new letters and `site/SHA256SUMS`, then on GitHub open Actions → release → Run workflow. It puts the very same files on the Releases page.
 
 Notes:
 
