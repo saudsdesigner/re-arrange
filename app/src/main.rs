@@ -1,9 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-mod bed;
+mod halo;
 mod kofi;
 mod numbers;
-mod papers;
 mod style;
 mod system;
 mod updates;
@@ -25,12 +24,13 @@ use std::{
 use iced::{
     event, keyboard,
     keyboard::key::Named,
-    widget::{canvas, operation::scroll_to, scrollable, Id},
+    mouse,
+    widget::{operation::scroll_to, scrollable, Id},
     window, Event, Size, Subscription, Task, Theme,
 };
 use re_arrange_core::{
-    deep::{self, Ages, Heavy, AGES},
-    shell, Entry, EntryType, Scanner, Totals,
+    deep::{self, Ages, Heavy},
+    shell, Entry, EntryType, Listing, Scanner, Totals,
 };
 use work::{Found, Job, Scan};
 
@@ -38,7 +38,13 @@ const LIST: &str = "list";
 const ROW: f32 = 56.0;
 /// Rows a list has at most: past this the files are too light to matter.
 const MOST: usize = 400;
-const GROW: Duration = Duration::from_millis(420);
+/// The embers rest after this long without a touch, so an idle window costs nothing.
+const REST: Duration = Duration::from_secs(10);
+/// Files the ring shows as beads once their kind is chosen.
+const BEADS: usize = 8;
+/// Counted folders that are remembered, and the files they may hold together.
+const KEPT: usize = 8;
+const KEPT_FILES: usize = 60_000;
 
 fn main() -> iced::Result {
     let _ = system::exe();
@@ -100,7 +106,7 @@ fn settle() {
     updates::ask_if_due();
 }
 
-/// What the list below the coals is about.
+/// What the list beside the halo is about.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tab {
     Files,
@@ -117,7 +123,7 @@ pub enum Message {
     Picked(Option<PathBuf>),
     Scanned(u64, Scan),
     Tab(Tab),
-    /// One heap of coals, or everything untouched for over a year.
+    /// The files of one age, or everything untouched for over a year.
     Age(usize),
     Old,
     Kind(usize),
@@ -143,8 +149,18 @@ pub enum Message {
     Resized(Size),
     Dragging(bool),
     Dropped(PathBuf),
-    Mode(iced::theme::Mode),
     Frame(Instant),
+    /// What the pointer is on in the halo.
+    Over(Option<halo::Spot>),
+    /// The list beside the halo, opened or put away.
+    List(bool),
+    /// The pointer or a key moved, so the embers wake.
+    Stir,
+    /// Another window came to the front.
+    Away,
+    /// Back to the folder looked at before, and forward again.
+    Previous,
+    Next,
 }
 
 pub enum Status {
@@ -152,53 +168,6 @@ pub enum Status {
     Scanning,
     Done(Duration),
     Failed(String),
-}
-
-/// What is on screen right now. It eases towards the real numbers, which is what
-/// makes the coals pile up and the counters run.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Shown {
-    pub files: f64,
-    pub size: f64,
-    pub coals: [f64; AGES],
-    pub strong: [f64; AGES],
-    pub lit: [f64; AGES],
-}
-
-impl Shown {
-    const NOTHING: Shown = Shown {
-        files: 0.0,
-        size: 0.0,
-        coals: [0.0; AGES],
-        strong: [1.0; AGES],
-        lit: [1.0; AGES],
-    };
-
-    /// True when something other than the counters moved.
-    fn ease(&mut self, to: &Shown, dt: f64) -> bool {
-        // Snap once the remainder could no longer be seen.
-        let step = |a: &mut f64, b: f64, time: f64, least: f64| {
-            let was = *a;
-            *a += (b - *a) * (1.0 - (-dt / time).exp());
-            if (b - *a).abs() <= least {
-                *a = b;
-            }
-            *a != was
-        };
-        step(&mut self.files, to.files, 0.07, 0.6);
-        step(&mut self.size, to.size, 0.07, (to.size * 0.002).max(1.0));
-        let mut moved = false;
-        for (mine, theirs, time, least) in [
-            (&mut self.coals, to.coals, 0.16, 0.04),
-            (&mut self.strong, to.strong, 0.06, 0.01),
-            (&mut self.lit, to.lit, 0.09, 0.004),
-        ] {
-            for (a, b) in mine.iter_mut().zip(theirs) {
-                moved |= step(a, b, time, least);
-            }
-        }
-        moved
-    }
 }
 
 /// One line of the list: a file, and how many like it there are when it is the
@@ -209,18 +178,37 @@ pub struct Line {
     pub copies: u32,
 }
 
+/// What was counted in a folder, to be shown again without waiting.
+struct Kept {
+    path: PathBuf,
+    folders: Vec<Entry>,
+    totals: HashMap<PathBuf, Totals>,
+    found: Arc<Found>,
+    took: Duration,
+}
+
+/// The folders and their totals, gathered out of sight while a remembered count
+/// stands on the screen.
+type Fresh = (Vec<Entry>, HashMap<PathBuf, Totals>);
+
 pub struct App {
     pub p: style::P,
     pub size: Size,
-    pub places: Vec<([&'static str; 2], PathBuf)>,
-    pub drives: Vec<PathBuf>,
+    /// The sign, the names and the folder of each of the usual places.
+    pub places: Vec<(char, [&'static str; 2], PathBuf)>,
+    pub drives: Vec<system::Drive>,
+    /// The folders that were looked at before this one, and after it.
+    pub past: Vec<PathBuf>,
+    ahead: Vec<PathBuf>,
+    kept: Vec<Kept>,
+    fresh: Option<Fresh>,
     pub motion: bool,
 
     pub path: Option<PathBuf>,
     pub status: Status,
     /// The folders directly inside, heaviest first, and when each was counted.
     pub folders: Vec<Entry>,
-    pub totals: HashMap<PathBuf, (Totals, Instant)>,
+    pub totals: HashMap<PathBuf, Totals>,
     pub ages: Ages,
     pub files: u64,
     pub found: Option<Arc<Found>>,
@@ -232,8 +220,13 @@ pub struct App {
     pub lines: Vec<Line>,
     pub scroll: f32,
 
-    pub shown: Shown,
-    pub bed: canvas::Cache,
+    pub halo: halo::Halo,
+    pub over: Option<halo::Spot>,
+    pub beads: Vec<halo::Bead>,
+    /// Whether the list of files stands beside the halo.
+    pub list: bool,
+    focused: bool,
+    stirred: Instant,
 
     pub options: bool,
     pub menu: bool,
@@ -261,24 +254,28 @@ impl App {
     fn new() -> (Self, Task<Message>) {
         words::set_english(system::prefers_english());
         let places: Vec<_> = [
-            (["التنزيلات", "Downloads"], dirs::download_dir()),
-            (["سطح المكتب", "Desktop"], dirs::desktop_dir()),
-            (["المستندات", "Documents"], dirs::document_dir()),
-            (["الصور", "Pictures"], dirs::picture_dir()),
-            (["الفيديو", "Videos"], dirs::video_dir()),
-            (["المجلد الرئيسي", "Home"], dirs::home_dir()),
+            ('\u{e0b2}', ["التنزيلات", "Downloads"], dirs::download_dir()),
+            ('\u{e11d}', ["سطح المكتب", "Desktop"], dirs::desktop_dir()),
+            ('\u{e0cc}', ["المستندات", "Documents"], dirs::document_dir()),
+            ('\u{e0f6}', ["الصور", "Pictures"], dirs::picture_dir()),
+            ('\u{e0d0}', ["الفيديو", "Videos"], dirs::video_dir()),
+            ('\u{e0f5}', ["المجلد الرئيسي", "Home"], dirs::home_dir()),
         ]
         .into_iter()
-        .filter_map(|(name, path)| Some((name, path?)))
+        .filter_map(|(sign, name, path)| Some((sign, name, path?)))
         .collect();
 
         // Past about eight threads the disk layer only gets busier, not faster.
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         let mut app = App {
-            p: &style::LIGHT,
+            p: &style::DARK,
             size: Size::new(1220.0, 760.0),
             places,
             drives: system::drives(),
+            past: vec![],
+            ahead: vec![],
+            kept: vec![],
+            fresh: None,
             motion: system::motion(),
             path: None,
             status: Status::Idle,
@@ -292,8 +289,12 @@ impl App {
             kind: None,
             lines: vec![],
             scroll: 0.0,
-            shown: Shown::NOTHING,
-            bed: canvas::Cache::new(),
+            halo: halo::Halo::default(),
+            over: None,
+            beads: vec![],
+            list: false,
+            focused: true,
+            stirred: Instant::now(),
             options: false,
             menu: system::exe().is_ok_and(|exe| shell::is_enabled(&exe)),
             numbers: numbers::wanted(),
@@ -313,10 +314,11 @@ impl App {
         let first = match std::env::args().nth(1) {
             _ if cfg!(test) => None,
             Some(raw) => Some(system::argument(&raw)),
-            None => app.places.first().map(|(_, path)| path.clone()),
+            None => app.places.first().map(|(_, _, path)| path.clone()),
         };
         let start = first.map_or(Task::none(), |path| app.go(path));
-        (app, Task::batch([iced::system::theme().map(Message::Mode), start]))
+        app.aim();
+        (app, start)
     }
 
     fn title(&self) -> String {
@@ -331,41 +333,51 @@ impl App {
             Event::Window(window::Event::Opened { .. }) => Some(Message::Opened(id)),
             Event::Keyboard(keyboard::Event::KeyPressed {
                 key: keyboard::Key::Named(key),
+                modifiers,
                 ..
-            }) => Some(Message::Key(key)),
+            }) => Some(match key {
+                Named::ArrowLeft if modifiers.alt() => Message::Previous,
+                Named::ArrowRight if modifiers.alt() => Message::Next,
+                Named::ArrowUp if modifiers.alt() => Message::Up,
+                Named::BrowserBack => Message::Previous,
+                Named::BrowserForward => Message::Next,
+                key => Message::Key(key),
+            }),
+            // The two buttons on the side of a mouse, as in a browser.
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => Some(Message::Previous),
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Next),
             Event::Window(window::Event::Focused) => Some(Message::Back),
+            Event::Window(window::Event::Unfocused) => Some(Message::Away),
+            Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::WheelScrolled { .. }) => Some(Message::Stir),
             Event::Window(window::Event::Resized(size)) => Some(Message::Resized(size)),
             Event::Window(window::Event::FileHovered(_)) => Some(Message::Dragging(true)),
             Event::Window(window::Event::FilesHoveredLeft) => Some(Message::Dragging(false)),
             Event::Window(window::Event::FileDropped(path)) => Some(Message::Dropped(path)),
             _ => None,
         });
-        let mut all = vec![events, iced::system::theme_changes().map(Message::Mode)];
-        // The clock runs only while something moves, so an open window costs nothing.
-        if self.moving() {
+        let mut all = vec![events];
+        // The clock runs only while something moves, so an open window costs
+        // nothing, and slower while the embers merely drift.
+        if self.motion && self.halo.settling() {
             all.push(Subscription::run(work::ticks).map(Message::Frame));
+        } else if self.drifting() {
+            all.push(Subscription::run(work::drift).map(Message::Frame));
         }
         Subscription::batch(all)
     }
 
-    fn moving(&self) -> bool {
-        self.motion
-            && (self.shown != self.target()
-                || self.tab == Tab::Folders
-                    && self.visible().any(|i| {
-                        self.totals
-                            .get(&self.folders[i].path)
-                            .is_some_and(|(_, since)| self.now.saturating_duration_since(*since) < GROW)
-                    }))
+    fn drifting(&self) -> bool {
+        self.motion && self.focused && self.now.saturating_duration_since(self.stirred) < REST
     }
 
-    /// 0 to 1, slowing into place.
-    pub fn grown(&self, since: Instant) -> f32 {
+    /// Tells the halo what there is to show now.
+    fn aim(&mut self) {
+        let scene = halo::Scene::new(&self.ages, self.picked, self.kind, self.beads.clone());
+        self.halo.aim(scene, self.over);
+        // Without motion everything is in its place at once.
         if !self.motion {
-            return 1.0;
+            self.halo.land();
         }
-        let t = self.now.saturating_duration_since(since).as_secs_f32() / GROW.as_secs_f32();
-        1.0 - (1.0 - t.min(1.0)).powi(4)
     }
 
     pub fn rows(&self) -> usize {
@@ -399,42 +411,34 @@ impl App {
         sum
     }
 
-    fn target(&self) -> Shown {
-        let all = self.sum(|_| true, None).1.max(1) as f64;
-        let mut to = Shown {
-            files: self.files as f64,
-            size: self.sum(|_| true, None).1 as f64,
-            ..Shown::NOTHING
-        };
-        for age in 0..AGES {
-            let size = self.sum(|a| a == age, None).1 as f64;
-            // Whole ones, and at least one where there is anything at all.
-            to.coals[age] = (size / all * bed::COALS)
-                .round()
-                .max(if size > 0.0 { 1.0 } else { 0.0 });
-            if !self.has(age) {
-                to.strong[age] = 0.24;
-            }
-            if let Some(kind) = self.kind {
-                to.lit[age] = self.ages[age][kind].1 as f64 / size.max(1.0);
-            }
-        }
-        to
-    }
-
-    /// Without motion everything is in its place at once.
-    fn land(&mut self) {
-        if !self.motion {
-            self.shown = self.target();
-        }
-        self.bed.clear();
-    }
-
+    /// Goes to a folder, and remembers the one that is left.
     fn go(&mut self, path: PathBuf) -> Task<Message> {
+        if let Some(left) = self.path.clone().filter(|left| *left != path) {
+            self.past.push(left);
+            self.ahead.clear();
+        }
+        self.enter(path)
+    }
+
+    /// One step back through the folders looked at, or one forward.
+    fn walk(&mut self, back: bool) -> Task<Message> {
+        let (from, to) = match back {
+            true => (&mut self.past, &mut self.ahead),
+            false => (&mut self.ahead, &mut self.past),
+        };
+        let Some(path) = from.pop() else {
+            return Task::none();
+        };
+        to.extend(self.path.clone());
+        self.enter(path)
+    }
+
+    fn enter(&mut self, path: PathBuf) -> Task<Message> {
         self.scan += 1;
         let id = self.scan;
         let (job, events) = work::scan(path.clone(), self.scanner.clone());
         self.job = Some(job);
+        let known = self.kept.iter().position(|kept| kept.path == path);
         self.path = Some(path);
         self.status = Status::Scanning;
         self.folders.clear();
@@ -444,16 +448,54 @@ impl App {
         self.found = None;
         self.picked = 0;
         self.kind = None;
+        self.over = None;
+        self.beads.clear();
         self.notice = None;
-        self.land();
+        // A folder that was counted before is on the screen at once, and counted
+        // again behind it.
+        self.fresh = known.map(|_| Fresh::default());
+        if let Some(i) = known {
+            let kept = self.kept.remove(i);
+            (self.folders, self.totals) = (kept.folders.clone(), kept.totals.clone());
+            (self.files, self.ages) = (kept.found.summary.files, kept.found.ages);
+            self.found = Some(kept.found.clone());
+            self.status = Status::Done(kept.took);
+            self.kept.push(kept);
+        }
         Task::batch([
             Task::run(events, move |event| Message::Scanned(id, event)),
             self.choose(),
         ])
     }
 
+    /// Remembers what the folder on the screen came to.
+    fn keep(&mut self, took: Duration) {
+        let (Some(path), Some(found)) = (self.path.clone(), self.found.clone()) else {
+            return;
+        };
+        self.kept.retain(|kept| kept.path != path);
+        self.kept.push(Kept {
+            path,
+            folders: self.folders.clone(),
+            totals: self.totals.clone(),
+            found,
+            took,
+        });
+        let many = |kept: &[Kept]| kept.iter().map(|kept| kept.found.files.len()).sum::<usize>();
+        while self.kept.len() > KEPT || (self.kept.len() > 1 && many(&self.kept) > KEPT_FILES) {
+            self.kept.remove(0);
+        }
+    }
+
     /// Fills the list with what is asked for now, and starts at its top.
     fn choose(&mut self) -> Task<Message> {
+        self.fill();
+        self.scroll = 0.0;
+        scroll_to(Id::new(LIST), scrollable::AbsoluteOffset { x: 0.0, y: 0.0 })
+    }
+
+    /// Fills the list, leaving the reader where they are in it.
+    fn fill(&mut self) {
         let mut lines = Vec::new();
         if let Some(found) = &self.found {
             let now = deep::now();
@@ -481,17 +523,35 @@ impl App {
             }
         }
         self.lines = lines;
-        self.scroll = 0.0;
-        scroll_to(Id::new(LIST), scrollable::AbsoluteOffset { x: 0.0, y: 0.0 })
+        self.beads = self.heaviest();
     }
 
-    /// The coals and the kinds are about files, so asking there brings their list up.
+    /// The heaviest files of the chosen kind, which the ring shows as beads.
+    fn heaviest(&self) -> Vec<halo::Bead> {
+        let (Some(kind), Some(found)) = (self.kind, &self.found) else {
+            return vec![];
+        };
+        let now = deep::now();
+        found
+            .files
+            .iter()
+            .filter(|file| file.kind as usize == kind && self.has(deep::age(now, file.modified)))
+            .take(BEADS)
+            .map(|file| halo::Bead {
+                name: file.name.to_string(),
+                size: file.size,
+                place: view::place(self, file),
+                path: file.path(),
+            })
+            .collect()
+    }
+
+    /// Ages and kinds are about files, so asking there brings their list up.
     fn ask(&mut self, picked: u8, kind: Option<usize>) -> Task<Message> {
         (self.picked, self.kind) = (picked, kind);
         if self.tab == Tab::Folders {
             self.tab = Tab::Files;
         }
-        self.land();
         self.choose()
     }
 
@@ -499,15 +559,23 @@ impl App {
         let totals = &self.totals;
         self.folders.sort_by_cached_key(|e| {
             (
-                Reverse(totals.get(&e.path).map_or(0, |(t, _)| t.size)),
+                Reverse(totals.get(&e.path).map_or(0, |t| t.size)),
                 words::natural(&e.name),
             )
         });
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.act(message);
+        self.aim();
+        task
+    }
+
+    fn act(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Go(path) => return self.go(path),
+            Message::Previous => return self.walk(true),
+            Message::Next => return self.walk(false),
             Message::Up => {
                 if let Some(parent) = self.path.as_ref().and_then(|p| p.parent()) {
                     return self.go(parent.into());
@@ -515,6 +583,8 @@ impl App {
             }
             Message::Reload => {
                 if let Some(path) = self.path.clone() {
+                    // Asked to count again, it shows that it does.
+                    self.kept.retain(|kept| kept.path != path);
                     return self.go(path);
                 }
             }
@@ -547,6 +617,7 @@ impl App {
             Message::Scanned(..) => {}
             Message::Tab(tab) => {
                 self.tab = tab;
+                self.list = true;
                 return self.choose();
             }
             Message::Age(age) => {
@@ -619,6 +690,10 @@ impl App {
                 }
             }
             Message::Back => {
+                self.focused = true;
+                self.wake();
+                // A stick may have come or gone, and a drive filled up.
+                self.drives = system::drives();
                 numbers::keep();
                 self.menu = system::exe().is_ok_and(|exe| shell::is_enabled(&exe));
                 self.numbers = numbers::wanted();
@@ -638,13 +713,13 @@ impl App {
                 if self.menu {
                     let _ = right_click(true);
                 }
-                self.bed.clear();
             }
             Message::Key(key) => match key {
-                Named::Backspace => return self.update(Message::Up),
-                Named::F5 => return self.update(Message::Reload),
+                Named::Backspace => return self.act(Message::Up),
+                Named::F5 => return self.act(Message::Reload),
                 Named::Escape if self.options => self.options = false,
-                Named::Escape => return self.update(Message::All),
+                Named::Escape if self.kind.is_none() && self.picked == 0 => self.list = false,
+                Named::Escape => return self.act(Message::All),
                 _ => {}
             },
             Message::Opened(id) => {
@@ -654,38 +729,71 @@ impl App {
                     Task::none()
                 });
             }
-            Message::Resized(size) => self.size = size,
-            Message::Mode(mode) => {
-                self.p = if mode == iced::theme::Mode::Dark {
-                    &style::DARK
-                } else {
-                    &style::LIGHT
-                };
-                self.bed.clear();
+            // A minimised window has no size to lay anything out in.
+            Message::Resized(size) if size.width >= 1.0 && size.height >= 1.0 => self.size = size,
+            Message::Resized(_) => {}
+            Message::Over(spot) => {
+                self.over = spot;
+                self.wake();
             }
+            Message::List(open) => self.list = open,
+            Message::Stir => self.wake(),
+            Message::Away => self.focused = false,
             Message::Frame(now) => {
                 let dt = now.saturating_duration_since(self.now).as_secs_f64().min(0.05);
                 self.now = now.max(self.now);
-                let target = self.target();
-                if self.shown.ease(&target, dt) {
-                    self.bed.clear();
-                }
+                self.halo.step(dt as f32);
             }
         }
         Task::none()
     }
 
+    fn wake(&mut self) {
+        self.stirred = Instant::now();
+        // The clock stood still while the embers rested.
+        if !self.drifting() || self.now + REST < self.stirred {
+            self.now = self.stirred;
+        }
+    }
+
     fn scanned(&mut self, event: Scan) -> Task<Message> {
         self.now = Instant::now();
+        let inner = |list: &Listing| -> Vec<Entry> {
+            let folders = list.entries.iter().filter(|e| e.entry_type == EntryType::Folder);
+            folders.cloned().collect()
+        };
+        // Behind a remembered count, nothing moves until the new one is whole.
+        if let Some((folders, totals)) = &mut self.fresh {
+            match event {
+                Scan::Listed(list) => *folders = inner(&list),
+                Scan::Batch(batch) => totals.extend(batch.children.iter().cloned()),
+                Scan::Done(Ok(found), took) => {
+                    (self.folders, self.totals) = self.fresh.take().unwrap_or_default();
+                    (self.files, self.ages) = (found.summary.files, found.ages);
+                    self.found = Some(found);
+                    self.status = Status::Done(took);
+                    self.job = None;
+                    self.weigh();
+                    self.keep(took);
+                    self.fill();
+                }
+                Scan::Done(Err(why), _) => {
+                    self.fresh = None;
+                    self.kept.retain(|kept| Some(&kept.path) != self.path.as_ref());
+                    self.status = Status::Failed(why);
+                    self.job = None;
+                }
+            }
+            return Task::none();
+        }
         match event {
             Scan::Listed(list) => {
-                let folders = list.entries.iter().filter(|e| e.entry_type == EntryType::Folder);
-                self.folders = folders.cloned().collect();
+                self.folders = inner(&list);
                 self.weigh();
             }
             Scan::Batch(batch) => {
                 for (path, totals) in &batch.children {
-                    self.totals.insert(path.clone(), (*totals, self.now));
+                    self.totals.insert(path.clone(), *totals);
                 }
                 self.files = batch.files;
                 self.ages = batch.ages;
@@ -699,7 +807,7 @@ impl App {
                 self.found = Some(found);
                 self.status = Status::Done(took);
                 self.job = None;
-                self.land();
+                self.keep(took);
                 return self.choose();
             }
             Scan::Done(Err(why), _) => {
@@ -707,7 +815,6 @@ impl App {
                 self.job = None;
             }
         }
-        self.land();
         Task::none()
     }
 

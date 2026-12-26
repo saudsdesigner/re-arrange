@@ -18,6 +18,7 @@ impl Window {
         let (mut app, _) = App::new();
         words::set_english(english);
         app.motion = false;
+        app.aim();
         let mut window = Window { app };
         if let Some(folder) = folder {
             window.send(Message::Go(folder));
@@ -70,11 +71,9 @@ impl Window {
         let Some(folder) = std::env::var_os("RE_ARRANGE_SHOTS").map(PathBuf::from) else {
             return;
         };
-        for (look, p) in [("light", &style::LIGHT), ("dark", &style::DARK)] {
-            self.app.p = p;
-            let picture = self.ui().snapshot(&style::theme(p)).unwrap();
-            picture.matches_image(folder.join(format!("{name}-{look}"))).unwrap();
-        }
+        let p = self.app.p;
+        let picture = self.ui().snapshot(&style::theme(p)).unwrap();
+        picture.matches_image(folder.join(name)).unwrap();
     }
 }
 
@@ -158,33 +157,51 @@ impl Drop for Temp {
 }
 
 #[test]
-fn the_coals_tell_what_lies_there() {
+fn the_halo_tells_what_lies_there() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-    let temp = Temp::new("coals");
+    let temp = Temp::new("halo");
     let mut w = Window::open(false, Some(temp.0.clone()));
-    w.shoot("ar-bed");
+    w.shoot("ar-halo");
     assert_eq!(w.app.files, 390);
-    let coals: f64 = w.app.target().coals.iter().sum();
-    assert!((coals - bed::COALS).abs() < 4.0, "every byte is in one of the heaps");
-    assert!(w.sees("غلاف.psd") && w.sees("تبع برنامج"));
+    assert_eq!(w.app.halo.scene.files, 390);
+    assert_eq!(w.app.halo.scene.arcs.len(), 7);
+    assert!(!w.sees("غلاف.psd"), "the list waits to be asked for");
 
-    // A heap, then a kind within it.
+    // A kind closes the ring, and its heaviest files lie on it.
+    w.send(Message::Over(Some(halo::Spot::Kind(3))));
+    w.shoot("ar-over");
+    w.send(Message::Over(None));
+    w.send(Message::Kind(3));
+    assert_eq!(w.app.beads.len(), 8);
+    w.shoot("ar-beads");
+    w.send(Message::Key(Named::Escape));
+    assert_eq!((w.app.kind, w.app.beads.len()), (None, 0));
+
+    w.click("قائمة الملفات");
+    assert!(w.sees("غلاف.psd") && w.sees("تبع برنامج"));
+    w.shoot("ar-list");
+
+    // An age, then a kind within it.
     w.click("أقدم");
     assert_eq!(w.app.picked, 1 << 6);
     assert_eq!(w.app.lines.len(), 10, "nine backups and a cover");
     assert!(w.sees("قبل سنتين") && !w.sees("setup.exe"));
-    w.shoot("ar-heap");
-    w.click("ملفات مضغوطة");
+    w.shoot("ar-age");
+    w.send(Message::Kind(6));
     assert_eq!(w.app.lines.len(), 9);
     w.send(Message::Key(Named::Escape));
     assert_eq!((w.app.picked, w.app.kind), (0, None));
 
-    w.send(Message::Old);
+    let old = words::size(w.app.sum(|age| view::OLD & (1 << age) != 0, None).1);
+    w.click(&words::led(format!("{}{old} ما تعدّلت من أكثر من سنة", words::t("\u{200e}", ""))));
     assert_eq!(w.app.lines.len(), 92, "80 pictures, 9 backups, 2 covers and a guide");
+    assert!(w.app.halo.scene.old);
     w.shoot("ar-old");
-    w.click("صور");
+    w.send(Message::Kind(0));
     assert_eq!(w.app.lines.len(), 80);
-    w.shoot("ar-kind");
+    w.send(Message::Key(Named::Escape));
+    w.send(Message::Key(Named::Escape));
+    assert!(!w.app.list);
 }
 
 #[test]
@@ -192,6 +209,7 @@ fn copies_and_folders_have_lists_of_their_own() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let temp = Temp::new("lists");
     let mut w = Window::open(false, Some(temp.0.clone()));
+    w.send(Message::List(true));
     w.click("يمكن مكررة 1");
     assert_eq!(w.app.lines.len(), 3);
     assert!(w.sees("3 نسخ") && w.sees("نسخ احتياطية"));
@@ -212,18 +230,21 @@ fn copies_and_folders_have_lists_of_their_own() {
 }
 
 #[test]
-fn a_press_on_a_heap_chooses_it() {
+fn a_press_on_the_ring_chooses_a_kind() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let temp = Temp::new("press");
     for english in [false, true] {
         let w = Window::open(english, Some(temp.0.clone()));
-        let mut ui = w.ui();
-        // The newest heap is where reading starts: at the right in Arabic.
-        let x = if english { 100.0 } else { 1120.0 };
-        ui.point_at(iced::Point::new(x, 300.0));
-        ui.simulate(iced_test::simulator::click());
-        let asked: Vec<_> = ui.into_messages().collect();
-        assert!(matches!(asked[..], [Message::Age(0)]), "{asked:?}");
+        // Down the middle of the window from under the folder's name, the first
+        // thing to take a press is the ring or the name of one of its kinds.
+        let found = (140..420).step_by(6).find_map(|y| {
+            let mut ui = w.ui();
+            ui.point_at(iced::Point::new(610.0, y as f32));
+            ui.simulate(iced_test::simulator::click());
+            let asked: Vec<_> = ui.into_messages().collect();
+            asked.into_iter().find(|m| matches!(m, Message::Kind(_)))
+        });
+        assert!(found.is_some(), "nothing on the ring takes a press");
     }
     words::set_english(false);
 }
@@ -234,15 +255,20 @@ fn english_reads_the_other_way() {
     let temp = Temp::new("english");
     let mut w = Window::open(true, Some(temp.0.clone()));
     // Finder counts in thousands, the others in 1024s, and so does the program.
-    let all = ["401 MB in 390 files", "420 MB in 390 files"][cfg!(target_os = "macos") as usize];
-    assert!(w.sees("Heaviest") && w.sees(all));
-    w.shoot("en-bed");
+    let all = ["401 MB", "420 MB"][cfg!(target_os = "macos") as usize];
+    assert_eq!(words::size(w.app.halo.scene.size), all);
+    w.shoot("en-halo");
+    w.click("List of files");
+    assert!(w.sees("Heaviest"));
+    w.shoot("en-list");
     w.send(Message::Options(true));
     assert!(w.sees("Start with Windows") || !cfg!(windows));
     w.shoot("en-options");
     w.send(Message::Options(false));
     w.app.size = Size::new(960.0, 560.0);
     w.shoot("en-small");
+    w.send(Message::List(false));
+    w.shoot("en-small-halo");
     words::set_english(false);
 }
 
@@ -312,6 +338,7 @@ fn support_and_disguise_are_shown() {
         let posing = fs::File::create(temp.0.join("Invoice.pdf.exe")).unwrap();
         posing.set_len(300_000_000).unwrap();
         let mut w = Window::open(english, Some(temp.0.clone()));
+        w.send(Message::List(true));
         assert!(!w.sees(["ادعم الأداة", "Support"][english as usize]));
         assert!(w.sees(["متنكّر", "In disguise"][english as usize]));
         w.shoot(["ar-posing", "en-posing"][english as usize]);
@@ -382,7 +409,7 @@ fn a_new_version_is_told_of_and_opened() {
             .unwrap();
         assert!(matches!(ui.into_messages().collect::<Vec<_>>()[..], [Message::Renew]));
         w.app.ready = None;
-        w.app.news = Some(["المجمرة صارت أسرع، والنقر أدق.".into(), "The coals are faster.".into()]);
+        w.app.news = Some(["الهالة صارت أسرع، والنقر أدق.".into(), "The halo is faster.".into()]);
         w.app.size = Size::new(960.0, 560.0);
         assert!(
             w.sees(concat!("Version ", env!("CARGO_PKG_VERSION"))),
@@ -391,4 +418,129 @@ fn a_new_version_is_told_of_and_opened() {
         w.shoot(&name("news"));
     }
     words::set_english(false);
+}
+
+#[test]
+fn the_way_back_and_forward_again() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = Temp::new("back");
+    let mut w = Window::open(false, Some(temp.0.clone()));
+    assert!(w.app.past.is_empty(), "nothing lies behind the first folder");
+    let inside = temp.0.join("website");
+    w.send(Message::Go(inside.clone()));
+    assert_eq!(w.app.past, std::slice::from_ref(&temp.0));
+    let _ = w.app.update(Message::Previous);
+    assert_eq!(w.app.path.as_ref(), Some(&temp.0));
+    // What was counted before is there at once, with nothing to wait for.
+    assert!(matches!(w.app.status, Status::Done(_)));
+    assert!(w.app.files > 0 && !w.app.folders.is_empty() && !w.app.totals.is_empty());
+    let _ = w.app.update(Message::Next);
+    assert_eq!(w.app.path.as_ref(), Some(&inside));
+    // With nothing ahead, forward stays where it is.
+    let _ = w.app.update(Message::Next);
+    assert_eq!(w.app.path.as_ref(), Some(&inside));
+    // Going somewhere new forgets what lay ahead.
+    let _ = w.app.update(Message::Previous);
+    w.send(Message::Go(temp.0.join("فاضي")));
+    let _ = w.app.update(Message::Next);
+    assert_eq!(w.app.path.as_ref(), Some(&temp.0.join("فاضي")));
+}
+
+#[test]
+fn a_remembered_folder_is_counted_again_without_a_blink() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = Temp::new("again");
+    let mut w = Window::open(false, Some(temp.0.clone()));
+    let before = w.app.files;
+    w.send(Message::Go(temp.0.join("website")));
+    fs::write(temp.0.join("new.txt"), "x").unwrap();
+    // Sent like this, the screen is filled from memory and the count comes after.
+    w.send(Message::Go(temp.0.clone()));
+    assert_eq!(w.app.files, before + 1, "the new file is counted");
+    // Counting again when asked forgets what was remembered.
+    let _ = w.app.update(Message::Reload);
+    assert!(matches!(w.app.status, Status::Scanning));
+    assert_eq!(w.app.files, 0);
+}
+
+/// Folders of every awkward sort, sizes from a sliver to a wall, and hundreds of
+/// presses in no order at all: every picture on the way has to be drawn.
+#[test]
+fn nothing_breaks_whatever_is_pressed_at_any_size() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = Temp::new("rough");
+    let odd = temp.0.join("odd");
+    fs::create_dir_all(odd.join("one")).unwrap();
+    fs::write(odd.join("one").join("a"), "").unwrap();
+    fs::create_dir_all(odd.join("none")).unwrap();
+    for i in 0..3 {
+        fs::write(odd.join("none").join(format!("empty {i}.txt")), "").unwrap();
+    }
+    let long = "اسم طويل جدا ".repeat(6).trim().to_string();
+    fs::create_dir_all(odd.join(&long)).unwrap();
+    fs::write(odd.join(&long).join(format!("{long}.psd")), "x").unwrap();
+    for i in 0..30 {
+        fs::create_dir_all(odd.join(format!("folder {i}"))).unwrap();
+    }
+    let folders = [
+        temp.0.clone(),
+        odd.clone(),
+        odd.join("one"),
+        odd.join("none"),
+        odd.join("folder 1"),
+        odd.join(&long),
+        temp.0.join("no such folder"),
+    ];
+    let sizes = [(960, 560), (980, 600), (1220, 760), (1920, 1040), (2560, 1400), (400, 300), (60, 40)];
+    let mut seed: u64 = 7;
+    let mut roll = move |below: usize| {
+        seed = seed * 16_807 % 2_147_483_647;
+        seed as usize % below
+    };
+    let mut w = Window::open(false, Some(temp.0.clone()));
+    // A longer beating, when asked for.
+    let steps = std::env::var("RE_ARRANGE_ROUGH").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
+    for step in 0..steps {
+        match roll(16) {
+            0 => w.send(Message::Go(folders[roll(folders.len())].clone())),
+            1 => {
+                let (width, height) = sizes[roll(sizes.len())];
+                w.send(Message::Resized(Size::new(width as f32, height as f32)));
+            }
+            2 => w.send(Message::Kind(roll(9))),
+            3 => w.send(Message::Age(roll(7))),
+            4 => w.send(Message::Old),
+            5 => w.send(Message::All),
+            6 => w.send(Message::Tab([Tab::Files, Tab::Twins, Tab::Folders][roll(3)])),
+            7 => w.send(Message::List(roll(2) == 0)),
+            8 => w.send(Message::Options(roll(2) == 0)),
+            9 => w.send(Message::Over(match roll(4) {
+                0 => None,
+                1 => Some(halo::Spot::Centre),
+                2 => Some(halo::Spot::Kind(roll(9))),
+                _ => Some(halo::Spot::Bead(roll(12))),
+            })),
+            10 => w.send(Message::Previous),
+            11 => w.send(Message::Next),
+            12 => w.send(Message::Key([Named::Escape, Named::Backspace][roll(2)])),
+            13 => {
+                words::set_english(roll(2) == 0);
+                w.send(Message::Dragging(roll(5) == 0));
+            }
+            14 => {
+                // Part of the way, with the embers still flying.
+                w.app.motion = true;
+                w.send(Message::Kind(roll(9)));
+                for _ in 0..roll(20) {
+                    w.send(Message::Frame(w.app.now + Duration::from_millis(16)));
+                }
+                w.app.motion = false;
+            }
+            _ => w.send(Message::Dragging(false)),
+        }
+        let p = w.app.p;
+        let mut ui = w.ui();
+        ui.snapshot(&style::theme(p))
+            .unwrap_or_else(|e| panic!("step {step}: {e:?}"));
+    }
 }

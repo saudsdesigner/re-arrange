@@ -67,36 +67,71 @@ pub fn reveal(path: &Path, is_folder: bool) -> io::Result<()> {
     spawned.map(drop)
 }
 
+/// A drive, and how full it is where that is known without delay.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drive {
+    pub path: PathBuf,
+    /// A stick or a card, which comes and goes.
+    pub removable: bool,
+    /// Its free bytes and all of them.
+    pub room: Option<(u64, u64)>,
+}
+
 #[cfg(windows)]
-pub fn drives() -> Vec<PathBuf> {
+pub fn drives() -> Vec<Drive> {
     #[link(name = "kernel32")]
     extern "system" {
         fn GetLogicalDrives() -> u32;
         fn GetDriveTypeW(root: *const u16) -> u32;
+        fn GetDiskFreeSpaceExW(root: *const u16, free: *mut u64, all: *mut u64, spare: *mut u64) -> i32;
     }
     const REMOVABLE: u32 = 2;
     const FIXED: u32 = 3;
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
         .filter(|bit| mask & (1 << bit) != 0)
-        .map(|bit| format!("{}:\\", (b'A' + bit) as char))
-        // Network and optical drives can stall for seconds, so they are not probed.
-        .filter(|root| {
+        .filter_map(|bit| {
+            let root = format!("{}:\\", (b'A' + bit) as char);
             let wide: Vec<u16> = root.encode_utf16().chain([0]).collect();
-            matches!(unsafe { GetDriveTypeW(wide.as_ptr()) }, REMOVABLE | FIXED)
+            // Network and optical drives can stall for seconds, so they are not probed.
+            let kind = unsafe { GetDriveTypeW(wide.as_ptr()) };
+            if !matches!(kind, REMOVABLE | FIXED) {
+                return None;
+            }
+            // An empty card reader answers with a box on the screen, so only
+            // the drives that stay are asked how full they are.
+            let (mut free, mut all) = (0, 0);
+            let answered = kind == FIXED
+                && unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut all, std::ptr::null_mut()) } != 0;
+            Some(Drive {
+                path: root.into(),
+                removable: kind == REMOVABLE,
+                room: (answered && all > 0).then_some((free.min(all), all)),
+            })
         })
-        .map(PathBuf::from)
         .collect()
 }
 
 #[cfg(target_os = "macos")]
-pub fn drives() -> Vec<PathBuf> {
-    vec!["/".into(), "/Volumes".into()]
+pub fn drives() -> Vec<Drive> {
+    roots(&["/", "/Volumes"])
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-pub fn drives() -> Vec<PathBuf> {
-    vec!["/".into()]
+pub fn drives() -> Vec<Drive> {
+    roots(&["/"])
+}
+
+#[cfg(not(windows))]
+fn roots(paths: &[&str]) -> Vec<Drive> {
+    paths
+        .iter()
+        .map(|path| Drive {
+            path: path.into(),
+            removable: false,
+            room: None,
+        })
+        .collect()
 }
 
 /// Gives the window its icon in the very sizes the title bar and the taskbar

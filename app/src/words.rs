@@ -60,6 +60,18 @@ pub fn files(n: u64) -> String {
     counted(n, "بدون ملفات", "ملف واحد", "ملفين", "ملفات", "ملف")
 }
 
+/// The noun alone, to stand under its number.
+pub fn noun_files(n: u64) -> &'static str {
+    if english() {
+        return if n == 1 { "file" } else { "files" };
+    }
+    match (n, n % 100) {
+        (2, _) => "ملفين",
+        (0, _) | (_, 3..=10) => "ملفات",
+        _ => "ملف",
+    }
+}
+
 pub fn folders(n: u64) -> String {
     if english() {
         return plural(n, "folder", "folders");

@@ -47,8 +47,9 @@ pub struct Batch {
     pub folders: u64,
 }
 
-/// Up to 200 frames a second: one takes well under a millisecond, and fast screens show the difference.
-const FRAME: Duration = Duration::from_millis(5);
+/// Sixty beats a second while the embers are on their way, twenty while they drift.
+const FRAME: Duration = Duration::from_millis(16);
+const DRIFT: Duration = Duration::from_millis(50);
 
 /// Carries messages to the window. The library's default starts one thread per
 /// core for this; one is plenty, since the scanning has threads of its own.
@@ -136,13 +137,21 @@ pub fn scan(path: PathBuf, scanner: Arc<Scanner>) -> (Job, UnboundedReceiver<Sca
     (job, receive)
 }
 
-/// Sixty beats a second for as long as someone listens. `window::frames` is not
-/// used because, without a GPU to wait for, it redraws as fast as the CPU can.
+/// Beats for as long as someone listens. `window::frames` is not used because,
+/// without a GPU to wait for, it redraws as fast as the CPU can.
 pub fn ticks() -> UnboundedReceiver<Instant> {
+    every(FRAME)
+}
+
+pub fn drift() -> UnboundedReceiver<Instant> {
+    every(DRIFT)
+}
+
+fn every(beat: Duration) -> UnboundedReceiver<Instant> {
     let (send, receive) = unbounded();
     thread::spawn(move || {
         while send.unbounded_send(Instant::now()).is_ok() {
-            thread::sleep(FRAME);
+            thread::sleep(beat);
         }
     });
     receive

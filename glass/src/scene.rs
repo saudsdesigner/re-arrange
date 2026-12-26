@@ -31,8 +31,9 @@ const WIDE: f32 = 348.0;
 const PAD: f32 = 18.0;
 const LINE: f32 = 36.0;
 
-/// The ring next to a name.
-const SMALL: f32 = 6.2;
+/// The ring next to a name: how far it reaches, and how thick it lies.
+const SMALL: f32 = 8.0;
+const BAND: f32 = 3.4;
 /// The dial, from its middle outwards: the enamel disc, the ring of kinds, the
 /// petals that stand on it, and a ray for every file.
 const HUB: f32 = 190.0;
@@ -1422,23 +1423,37 @@ impl Scene {
                 side: Side::Left,
             });
         }
-        // Quiet until the pointer is near: thinner, paler, closer to the text around it.
+        // A small circle of embers in the colours of what is inside, which
+        // swells a little when the pointer comes near.
+        let band = Dial {
+            x: ring.cx(),
+            y: ring.cy(),
+            k: 0.0,
+            ring: (SMALL - BAND / 2.0 + 0.5 * lift) * s,
+            width: (BAND + 0.6 * lift) * s,
+            disc: 0.0,
+            see: 0.0,
+        };
+        // First the light it gives off, wider and faint.
+        let halo = Dial {
+            width: band.width * 2.1,
+            ..band
+        };
         self.draw_ring(
             &badge.shares,
-            Dial {
-                x: ring.cx(),
-                y: ring.cy(),
-                k: 0.0,
-                ring: (SMALL - 1.0 + 0.9 * lift) * s,
-                width: (1.9 + 0.7 * lift) * s,
-                disc: 0.0,
-                see: 0.0,
-            },
+            halo,
             show,
-            |_, ink| {
-                ink.mix(look.ink2, 0.42 * (1.0 - lift))
-                    .fade(alpha * (0.78 + 0.22 * lift))
-            },
+            |_, ink| ink.fade(alpha * (0.14 + 0.08 * lift)),
+            &REST,
+            0.0,
+            false,
+            ops,
+        );
+        self.draw_ring(
+            &badge.shares,
+            band,
+            show,
+            |_, ink| ink.fade(alpha * (0.94 + 0.06 * lift)),
             &REST,
             alpha,
             !done,
@@ -1511,7 +1526,9 @@ impl Scene {
             return;
         }
         // The gap between two kinds is the same width at every size.
-        let gap = 1.5 * dial.width.min(3.0 * self.scale) / dial.ring.max(1.0) * 0.55;
+        // Narrower on the small ring, which has little length to spare.
+        let part = 0.3 + 0.25 * dial.k.clamp(0.0, 1.0);
+        let gap = 1.5 * dial.width.min(3.0 * self.scale) / dial.ring.max(1.0) * part;
         // On the dial there is room for a petal on every piece.
         let least = (gap * 2.2).max(PIECE * dial.k.min(1.0));
         for (kind, from, sweep) in arcs(shares, gap, least) {
@@ -1536,7 +1553,7 @@ impl Scene {
         let s = self.scale;
         let open = panel.open.x;
         let m = |a: f32, b: f32| a + (b - a) * open;
-        let ring = m((SMALL - 0.1) * s, RING * s).max(1.0);
+        let ring = m((SMALL - BAND / 2.0) * s, RING * s).max(1.0);
         let k = ring / RING;
         let see = panel.lens.x.clamp(0.0, 1.0) * open.clamp(0.0, 1.0);
         Dial {
@@ -1544,7 +1561,7 @@ impl Scene {
             y: m(panel.from.cy(), panel.at.y + HUB * s),
             k,
             ring: ring + WIDER * see * k,
-            width: m(2.6 * s, 3.0 * s).max(0.5),
+            width: m(BAND * s, 3.0 * s).max(0.5),
             disc: (DISC + WIDER * see) * k,
             see,
         }

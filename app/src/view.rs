@@ -1,30 +1,28 @@
-//! Everything on screen, from the top: the hearth with a folder's files as a bed
-//! of coals, and below it what the chosen coals are made of.
+//! Everything on screen: the places at the top, under them the halo of the
+//! folder, and beside it, when asked for, the list of what lies inside.
 //! Arabic runs from the right and English from the left; `flow` and `start` decide.
 
 use std::path::Path;
 
 use iced::{
     alignment::{Horizontal, Vertical},
-    gradient,
     widget::{
         button, column, container, mouse_area, opaque, row, scrollable, space, stack, text, text::Wrapping, toggler,
-        Column, Row,
+        tooltip, Column, Row,
     },
-    Background, Center, Color, Element, Fill, Padding, Radians,
+    Center, Color, Element, Fill, Padding,
 };
 use re_arrange_core::{
     deep::{self, belongs_to_a_program, Heavy, AGES},
     scan::Print,
-    signs, Entry, KINDS, PAPERS,
+    signs, Entry, KINDS,
 };
 
 use crate::{
-    bed::{warmth, Bed, COALS},
+    halo::{self, Donut, Ring},
     kofi::Cup,
-    papers::Papers,
     style::*,
-    system,
+    system::{self, Drive},
     updates::Asked,
     words::{self, t},
     work, App, Line, Message, Status, Tab, LIST, ROW,
@@ -33,8 +31,7 @@ use crate::{
 type El<'a> = Element<'a, Message>;
 
 const BAR: f32 = 56.0;
-const HERO: f32 = 88.0;
-const FOOT: f32 = 58.0;
+const HERO: f32 = 80.0;
 const TABS: f32 = 56.0;
 /// The one line that everything in the window starts and ends on.
 const EDGE: f32 = 32.0;
@@ -43,9 +40,9 @@ const EDGE: f32 = 32.0;
 const OUT: f32 = 12.0;
 /// The scroll bar has this strip to itself, whether it is there or not.
 const STRIP: f32 = 12.0;
-const HEAPS: f32 = 16.0;
-const SIDE: f32 = 284.0;
-/// The heaps of files nobody has changed for over a year.
+/// Folders that stand under the halo; the rest are in their list.
+const PILLS: usize = 4;
+/// The files nobody has changed for over a year.
 pub const OLD: u8 = 0b110_0000;
 
 /// Lays children out in the reading direction.
@@ -109,36 +106,47 @@ fn gap<'a>() -> El<'a> {
     space().width(Fill).into()
 }
 
-/// The coals get what the window can spare, and the list always keeps some rows.
-fn bed_height(app: &App) -> f32 {
-    (app.size.height * 0.25).clamp(120.0, 300.0).round()
+/// The list takes this much beside the halo.
+fn list_width(app: &App) -> f32 {
+    (app.size.width * 0.42).clamp(440.0, 540.0).round()
+}
+
+fn listed(app: &App) -> bool {
+    app.list && app.path.is_some() && !matches!(app.status, Status::Failed(_))
 }
 
 pub fn window(app: &App) -> El<'_> {
     let p = app.p;
-    let below: El = match (&app.path, &app.status) {
-        (None, _) => quiet(
-            p,
-            '\u{e247}',
-            t("اختر مجلد من فوق", "Choose a folder above"),
-            t("أو اسحبه وأفلته هنا", "or drag one into this window"),
-        ),
+    let ring = Ring { halo: &app.halo, p }.view();
+    let stage: El = match (&app.path, &app.status) {
+        (None, _) => {
+            let (title, body) = halo::nothing_yet();
+            stack![ring, quiet(p, '\u{e247}', title, body)].into()
+        }
         (_, Status::Failed(why)) => quiet(
             p,
             '\u{e193}',
             t("ما قدرنا نفتح هذا المجلد", "This folder could not be opened"),
             why,
         ),
-        // Each column has the strip of its scroll bar on its right, in both languages.
-        _ => container(flow(vec![side(app), list(app)]).align_y(Vertical::Top).spacing(OUT))
-            .padding(Padding::ZERO.left(EDGE - OUT).right(EDGE - OUT - STRIP))
-            .into(),
+        _ => column![hero(app), ring, under(app)].into(),
     };
-    let mut layers = vec![column![
-        hearth(app),
-        container(below).width(Fill).height(Fill).style(fill(p.surface))
-    ]
-    .into()];
+    let mut body: Vec<El> = vec![container(stage).width(Fill).height(Fill).into()];
+    if listed(app) {
+        body.push(
+            container(list(app))
+                .width(list_width(app))
+                .height(Fill)
+                .padding(Padding::ZERO.left(OUT).right(OUT - STRIP))
+                .style(fill(p.surface))
+                .into(),
+        );
+    }
+    let mut layers = vec![container(column![bar(app), flow(body).align_y(Vertical::Top)])
+        .width(Fill)
+        .height(Fill)
+        .style(fill(p.rail))
+        .into()];
     if app.options {
         layers.push(
             mouse_area(space().width(Fill).height(Fill))
@@ -176,59 +184,83 @@ pub fn window(app: &App) -> El<'_> {
     stack(layers).into()
 }
 
-// -------------------------------------------------------------------- hearth
+/// The sign of a kind, in the order of the kinds.
+fn sign(kind: usize) -> char {
+    [
+        '\u{e0f6}', '\u{e0d0}', '\u{e55a}', '\u{e131}', '\u{e0cc}', '\u{e206}', '\u{e129}', '\u{e426}', '\u{e4b3}',
+    ][kind]
+}
 
-fn hearth(app: &App) -> El<'_> {
-    let p = app.p;
-    let night = gradient::Linear::new(Radians(std::f32::consts::PI))
-        .add_stop(0.0, p.rail)
-        .add_stop(0.45, p.rail)
-        .add_stop(1.0, p.hearth);
-    let shown = app.shown;
-    let bed = Bed {
-        cache: &app.bed,
-        coals: shown.coals,
-        strong: shown.strong,
-        lit: shown.lit,
-        ground: mix(p.rail, p.hearth, 0.6),
-        from_right: !words::english(),
-        pad: EDGE,
-        gap: HEAPS,
-        foot: FOOT,
-        press: Message::Age,
-    }
-    .view(bed_height(app) + FOOT);
-    let ages = (0..AGES).map(|age| foot(app, age)).collect();
-    container(column![
-        bar(app),
-        hero(app),
-        stack![
-            bed,
-            column![
-                space().height(bed_height(app)),
-                container(flow(ages).spacing(HEAPS).height(FOOT)).padding([0.0, EDGE]),
-            ]
-        ],
-    ])
-    .style(move |_| container::Style {
-        background: Some(Background::Gradient(night.into())),
-        ..Default::default()
-    })
-    .into()
+/// Whether every place has room for its name in the bar, beside its sign.
+fn wordy(app: &App, roomy: bool, state: &str) -> bool {
+    let letters = |drive: &Drive| {
+        let name = drive.path.display().to_string();
+        halo::width(name.trim_end_matches(['\\', ':']), 14.0, false).max(8.0)
+    };
+    // A button is its sign, its words and the ground around them.
+    let places: f32 = app
+        .places
+        .iter()
+        .map(|(_, name, _)| halo::width(t(name[0], name[1]), 14.0, false) + 44.0)
+        .sum();
+    let drives: f32 = app.drives.iter().map(|drive| letters(drive) + 45.0).sum();
+    let other = halo::width(t("مجلد ثاني", "Other folder"), 14.0, false) + 49.0;
+    let state = halo::width(state, 13.5, false) + 41.0;
+    let name = if roomy {
+        halo::width("RE", 18.0, true) + halo::width("Arrange", 18.0, true) + 25.0
+    } else {
+        0.0
+    };
+    name + places + drives + other + state + 2.0 * EDGE <= app.size.width
 }
 
 /// The places to look at, and whether the numbers are running.
 fn bar(app: &App) -> El<'_> {
     let p = app.p;
     let roomy = app.size.width >= 1130.0;
-    let place = |name: String, path: &Path| -> El<'_> {
+    let (light, state) = match (cfg!(windows), app.numbers, &app.ready) {
+        (_, _, Some(_)) => (WIRE, t("وصل إصدار جديد", "A new version is here")),
+        (true, true, _) => (WIRE, t("شغّالة في الخلفية", "On in the background")),
+        (true, false, _) => (p.rail_dim, t("متوقفة في الخلفية", "Off in the background")),
+        _ => (WIRE, t("الخيارات", "Options")),
+    };
+    let wordy = wordy(app, roomy, state);
+    // A place is a sign and its name; where the name has no room, a tip tells it.
+    let place = |mark: char, full: Option<&Drive>, name: String, tip: Option<String>, path: &Path| -> El<'_> {
         let here = app.path.as_deref() == Some(path);
         let ink = if here { WIRE } else { p.rail_dim };
-        button(label(name, 14.0, ink))
-            .padding([6.0, OUT])
+        let mark: El = match full.and_then(|drive| drive.room) {
+            // A ring that shows how full the drive is.
+            Some((free, all)) => {
+                let used = 1.0 - free as f32 / all as f32;
+                Donut {
+                    slices: vec![(if used > 0.9 { p.warn } else { ink }, used.clamp(0.02, 1.0))],
+                    track: mix(p.rail, p.rail_ink, 0.16),
+                }
+                .view(16.0)
+            }
+            None => icon(mark, 15.0, ink),
+        };
+        let mut cells = vec![mark];
+        if tip.is_none() || full.is_some() {
+            cells.push(label(name, 14.0, ink).into());
+        }
+        let go = button(flow(cells).spacing(7))
+            .padding([6.0, if wordy { 10.0 } else { 9.0 }])
             .style(press(here.then_some(p.rail_hover), p.rail_hover, ink, 8.0))
-            .on_press(Message::Go(path.into()))
-            .into()
+            .on_press(Message::Go(path.into()));
+        match tip {
+            Some(tip) => tooltip(
+                go,
+                container(label(tip, 13.0, p.rail_ink))
+                    .padding([5, 10])
+                    .style(floating(p.rail, mix(p.rail, WIRE, 0.35))),
+                tooltip::Position::Bottom,
+            )
+            .gap(6)
+            .into(),
+            None => go.into(),
+        }
     };
     let mut parts: Vec<El> = Vec::new();
     if roomy {
@@ -242,13 +274,26 @@ fn bar(app: &App) -> El<'_> {
         );
         parts.push(space().width(16).into());
     }
-    for (name, path) in &app.places {
-        parts.push(place(t(name[0], name[1]).into(), path));
+    for (mark, name, path) in &app.places {
+        let name: String = t(name[0], name[1]).into();
+        // Where you are keeps its name even in a narrow window.
+        let tip = (!wordy && app.path.as_deref() != Some(path)).then(|| name.clone());
+        parts.push(place(*mark, None, name, tip, path));
     }
-    for path in &app.drives {
-        let name = path.display().to_string();
+    for drive in &app.drives {
+        let name = drive.path.display().to_string();
         let name = name.trim_end_matches(['\\', ':']);
-        parts.push(place(if name.is_empty() { "/" } else { name }.into(), path));
+        let name = if name.is_empty() { "/" } else { name };
+        let mark = if drive.removable { '\u{e356}' } else { '\u{e0ed}' };
+        let tip = drive.room.map(|(free, all)| {
+            words::led(format!(
+                "{} {} {}",
+                words::weight(free),
+                t("فاضية من", "free of"),
+                words::weight(all)
+            ))
+        });
+        parts.push(place(mark, Some(drive), name.into(), tip, &drive.path));
     }
     parts.push(
         button(
@@ -265,12 +310,6 @@ fn bar(app: &App) -> El<'_> {
     );
     parts.push(gap());
 
-    let (light, state) = match (cfg!(windows), app.numbers, &app.ready) {
-        (_, _, Some(_)) => (WIRE, t("وصل إصدار جديد", "A new version is here")),
-        (true, true, _) => (WIRE, t("شغّالة في الخلفية", "On in the background")),
-        (true, false, _) => (p.rail_dim, t("متوقفة في الخلفية", "Off in the background")),
-        _ => (WIRE, t("الخيارات", "Options")),
-    };
     parts.push(
         button(flow(vec![dot(light, 7.0), label(state, 13.5, p.rail_ink).into()]).spacing(8))
             .padding([6.0, OUT])
@@ -292,7 +331,7 @@ fn bar(app: &App) -> El<'_> {
         .into()
 }
 
-/// The folder in a few words, and the one thing worth knowing about it.
+/// The folder's name, the way back up, and the list beside it.
 fn hero(app: &App) -> El<'_> {
     let p = app.p;
     let Some(path) = &app.path else {
@@ -312,60 +351,55 @@ fn hero(app: &App) -> El<'_> {
         .on_press(Message::Up)
     });
     let name = work::title(path);
-    let title = label(words::short(name.trim_end_matches('\\'), 34), 30.0, p.rail_ink).font(BOLD);
-
-    let (files, size) = (app.shown.files.round() as u64, app.shown.size as u64);
-    let count = match app.status {
-        Status::Failed(_) => String::new(),
-        Status::Done(_) if files == 0 => t("المجلد فاضي", "Nothing here").into(),
-        _ => words::led(format!(
-            "{} {} {}",
-            words::weight(size),
-            t("في", "in"),
-            words::files(files)
-        )),
-    };
-    let old = app.sum(|age| OLD & (1 << age) != 0, None);
-    let note: El = match &app.status {
+    let stage = app.size.width - if listed(app) { list_width(app) } else { 0.0 };
+    let room = ((stage - 280.0) / 14.0).clamp(12.0, 40.0) as usize;
+    let title = label(words::short(name.trim_end_matches('\\'), room), 26.0, p.rail_ink).font(BOLD);
+    let note: El = match app.status {
         Status::Scanning => label(t("يعدّ الملفات…", "Counting…"), 14.0, WIRE).into(),
-        Status::Done(_) if old.1 > 0 => {
-            let on = app.picked == OLD;
-            let old = button(label(
-                words::led(format!(
-                    "{} {}",
-                    words::weight(old.1),
-                    t("ما تعدّلت من أكثر من سنة", "not changed for over a year")
-                )),
-                14.0,
-                WIRE,
-            ))
-            .padding([5.0, OUT])
-            .style(press(
-                Some(mix(p.rail, WIRE, if on { 0.26 } else { 0.10 })),
-                mix(p.rail, WIRE, 0.20),
-                WIRE,
-                8.0,
-            ))
-            .on_press(Message::Old);
-            let each = words::weight((size as f64 / COALS) as u64);
-            let scale: El = if app.size.width < 1130.0 {
-                space().into()
-            } else {
-                let heaped = t("الأكوام حسب آخر تعديل، وكل جمرة", "Heaped by last change, each coal is");
-                label(format!("{heaped} {each}"), 13.0, p.rail_dim).into()
-            };
-            flow(vec![scale, old.into()]).spacing(16).into()
-        }
+        Status::Done(_) if app.files == 0 => label(t("المجلد فاضي", "Nothing here"), 14.0, p.rail_dim).into(),
         _ => space().into(),
     };
-    // Its mark is 13 wide in a ground of 32, so 9 of that ground is past the line.
-    let (left, right) = if words::english() { (8.0, 9.0) } else { (9.0, 8.0) };
+    let open = app.list;
+    let list = button(
+        flow(vec![
+            icon(if open { '\u{e1b2}' } else { '\u{e106}' }, 15.0, p.rail_ink),
+            label(
+                if open {
+                    t("إخفاء القائمة", "Hide the list")
+                } else {
+                    t("قائمة الملفات", "List of files")
+                },
+                14.0,
+                p.rail_ink,
+            )
+            .into(),
+        ])
+        .spacing(8),
+    )
+    .padding([7.0, OUT])
+    .style(press(
+        Some(p.rail_hover),
+        mix(p.rail_hover, p.rail_ink, 0.12),
+        p.rail_ink,
+        14.0,
+    ))
+    .on_press(Message::List(!open));
     let again = button(container(icon('\u{e145}', 16.0, p.rail_dim)).center(Fill))
         .width(32)
         .height(32)
         .padding(0)
         .style(press(None, p.rail_hover, p.rail_ink, 8.0))
         .on_press(Message::Reload);
+    let back = (!app.past.is_empty()).then(|| {
+        let glyph = if words::english() { '\u{e048}' } else { '\u{e049}' };
+        button(container(icon(glyph, 16.0, p.rail_dim)).center(Fill))
+            .width(32)
+            .height(32)
+            .padding(0)
+            .style(press(None, p.rail_hover, p.rail_ink, 8.0))
+            .on_press(Message::Previous)
+    });
+    // The button's ground is what is seen, so that is what ends on the line.
     container(
         flow(vec![
             column![
@@ -376,20 +410,14 @@ fn hero(app: &App) -> El<'_> {
             .width(Fill)
             .clip(true)
             .into(),
-            column![
-                container(label(count, 19.0, p.rail_ink).font(BOLD))
-                    .width(Fill)
-                    .align_x(end()),
-                container(note).width(Fill).align_x(end()),
-            ]
-            .spacing(8)
-            .width(Fill)
-            .into(),
+            note,
+            back.map_or_else(|| space().into(), Into::into),
             again.into(),
+            list.into(),
         ])
-        .spacing(8),
+        .spacing(12),
     )
-    .padding(Padding::ZERO.left(EDGE - left).right(EDGE - right))
+    .padding(Padding::ZERO.left(EDGE - 8.0).right(EDGE - 8.0))
     .center_y(HERO)
     .into()
 }
@@ -406,7 +434,124 @@ fn age_name(age: usize) -> &'static str {
     ][age]
 }
 
-/// What a heap is and what it weighs.
+/// Under the halo: the heaviest folders, and the ages to ask for.
+fn under(app: &App) -> El<'_> {
+    let p = app.p;
+    let mut all = Column::new().spacing(10).align_x(Center).width(Fill);
+    // A small window keeps its height for the halo.
+    if app.size.height >= 660.0 && !app.folders.is_empty() {
+        let wide = app.size.width - if listed(app) { list_width(app) } else { 0.0 };
+        let shown = ((wide / 200.0) as usize).clamp(1, PILLS).min(app.folders.len());
+        let mut pills: Vec<El> = app.folders[..shown].iter().map(|f| pill(app, f)).collect();
+        if app.folders.len() > shown {
+            pills.push(
+                button(label(
+                    format!("+{}", words::number((app.folders.len() - shown) as u64)),
+                    14.0,
+                    p.rail_dim,
+                ))
+                .padding([13.0, OUT])
+                .style(press(None, p.rail_hover, p.rail_ink, 22.0))
+                .on_press(Message::Tab(Tab::Folders))
+                .into(),
+            );
+        }
+        all = all.push(flow(pills).spacing(8));
+    }
+    let size = app.sum(|_| true, None).1;
+    let old = app.sum(|age| OLD & (1 << age) != 0, None).1;
+    let on = app.picked == OLD;
+    let mut asked: Vec<El> = Vec::new();
+    if old > 0 {
+        let words = words::led(format!(
+            "{} {}",
+            words::weight(old),
+            t("ما تعدّلت من أكثر من سنة", "not changed for over a year")
+        ));
+        asked.push(
+            button(flow(vec![icon('\u{e087}', 14.0, WIRE), label(words, 14.0, WIRE).into()]).spacing(8))
+                .padding([6.0, OUT])
+                .style(press(
+                    Some(mix(p.rail, WIRE, if on { 0.26 } else { 0.10 })),
+                    mix(p.rail, WIRE, 0.20),
+                    WIRE,
+                    14.0,
+                ))
+                .on_press(Message::Old)
+                .into(),
+        );
+    }
+    if app.picked != 0 || app.kind.is_some() {
+        asked.push(chip(app));
+    }
+    all = all.push(flow(asked).spacing(12));
+    if size > 0 {
+        let ages = (0..AGES).map(|age| foot(app, age)).collect();
+        all = all.push(container(flow(ages).spacing(4)).max_width(660).padding([0.0, OUT]));
+    }
+    container(all).padding(Padding::ZERO.top(4).bottom(10)).into()
+}
+
+/// What is asked for, and the way back to everything.
+fn chip(app: &App) -> El<'_> {
+    let p = app.p;
+    let mut what: Vec<&str> = app.kind.map(|k| words::kind(KINDS[k])).into_iter().collect();
+    if app.picked == OLD {
+        what.push(t("أقدم من سنة", "Over a year"));
+    } else {
+        what.extend((0..AGES).filter(|a| app.picked & (1 << a) != 0).map(age_name));
+    }
+    button(
+        flow(vec![
+            label(what.join(t("، ", ", ")), 13.5, p.accent).into(),
+            icon('\u{e1b2}', 13.0, p.accent),
+        ])
+        .spacing(8),
+    )
+    .padding([6.0, OUT])
+    .style(press(Some(p.tint), mix(p.tint, p.accent, 0.12), p.accent, 14.0))
+    .on_press(Message::All)
+    .into()
+}
+
+/// A folder under the halo, with what is inside it as a ring.
+fn pill<'a>(app: &'a App, folder: &'a Entry) -> El<'a> {
+    let p = app.p;
+    let known = app.totals.get(&folder.path);
+    let detail = known.map_or_else(
+        || t("يعدّ…", "Counting…").into(),
+        |c| format!("{} · {}", words::number(c.files), words::size(c.size)),
+    );
+    let words = column![
+        cell(label(named(&folder.name, 16), 13.5, p.rail_ink).font(BOLD), 104),
+        cell(label(detail, 12.0, p.rail_dim), 104),
+    ]
+    .clip(true);
+    button(flow(vec![donut(p, known.map(|c| &c.print), 34.0), words.into()]).spacing(10))
+        .padding([6.0, OUT])
+        .style(press(Some(p.panel), p.rail_hover, p.rail_ink, 24.0))
+        .on_press(Message::Go(folder.path.clone()))
+        .into()
+}
+
+fn donut<'a>(p: P, print: Option<&Print>, side: f32) -> El<'a> {
+    let papers: Vec<usize> = print
+        .into_iter()
+        .flatten()
+        .filter_map(|paper| paper.map(|(kind, _)| kind as usize))
+        .collect();
+    let slices = papers
+        .chunk_by(|a, b| a == b)
+        .map(|run| (p.kinds[run[0]], run.len() as f32 / papers.len() as f32))
+        .collect();
+    Donut {
+        slices,
+        track: p.track,
+    }
+    .view(side)
+}
+
+/// An age, what of the folder was last changed then, and its ember.
 fn foot(app: &App, age: usize) -> El<'_> {
     let p = app.p;
     let (files, size) = app.sum(|a| a == age, app.kind);
@@ -416,21 +561,25 @@ fn foot(app: &App, age: usize) -> El<'_> {
         _ => p.rail_ink,
     };
     let size = if files == 0 { "-".into() } else { words::size(size) };
-    // The glow reaches these, so they are brighter than quiet words elsewhere.
     let name = if on { WIRE } else { mix(p.rail_dim, p.rail_ink, 0.45) };
-    let words = column![label(age_name(age), 13.0, name), label(size, 15.0, ink).font(BOLD)]
-        .spacing(0)
-        .align_x(Center);
-    container(
-        button(container(words).center_x(Fill))
-            .width(Fill)
-            .padding([5, 4])
-            .style(press(on.then_some(p.rail_hover), p.rail_hover, ink, 8.0))
-            .on_press_maybe((files > 0).then_some(Message::Age(age))),
-    )
-    .width(Fill)
-    .padding([2, 0])
-    .into()
+    let heat = if files == 0 {
+        p.track
+    } else {
+        warmth(age).scale_alpha(if app.has(age) { 1.0 } else { 0.3 })
+    };
+    let words = column![
+        container(space().width(Fill).height(3)).style(rounded(heat, 1.5)),
+        label(age_name(age), 12.5, name),
+        label(size, 13.5, ink).font(BOLD)
+    ]
+    .spacing(2)
+    .align_x(Center);
+    button(container(words).center_x(Fill))
+        .width(Fill)
+        .padding([5, 6])
+        .style(press(on.then_some(p.rail_hover), p.rail_hover, ink, 8.0))
+        .on_press_maybe((files > 0).then_some(Message::Age(age)))
+        .into()
 }
 
 // ------------------------------------------------------------------- options
@@ -438,9 +587,10 @@ fn foot(app: &App, age: usize) -> El<'_> {
 /// The things that go on without this window, the language and the version.
 fn options(app: &App) -> El<'_> {
     let p = app.p;
-    let option = |name: &'static str, on: bool, say: fn(bool) -> Message, about: &'static str| {
+    let option = |mark: char, name: &'static str, on: bool, say: fn(bool) -> Message, about: &'static str| {
         column![
             flow(vec![
+                icon(mark, 16.0, if on { WIRE } else { p.rail_dim }),
                 cell(label(name, 14.5, p.rail_ink), Fill),
                 toggler(on)
                     .size(20)
@@ -467,6 +617,7 @@ fn options(app: &App) -> El<'_> {
     if cfg!(windows) {
         all = all
             .push(option(
+                '\u{e0d7}',
                 t("الأرقام على المجلدات", "Numbers on folders"),
                 app.numbers,
                 Message::Numbers,
@@ -476,6 +627,7 @@ fn options(app: &App) -> El<'_> {
                 ),
             ))
             .push(option(
+                '\u{e11d}',
                 t("التشغيل مع ويندوز", "Start with Windows"),
                 app.starts,
                 Message::Start,
@@ -483,6 +635,7 @@ fn options(app: &App) -> El<'_> {
             ));
     }
     all = all.push(option(
+        '\u{e120}',
         t("خيار الزر الأيمن", "Right-click menu"),
         app.menu,
         Message::Menu,
@@ -493,6 +646,7 @@ fn options(app: &App) -> El<'_> {
     ));
     if let Some(on) = app.updates {
         all = all.push(option(
+            '\u{e145}',
             t("التحديث التلقائي", "Automatic updates"),
             on,
             Message::Updates,
@@ -572,66 +726,6 @@ fn options(app: &App) -> El<'_> {
         .into()
 }
 
-// --------------------------------------------------------------------- kinds
-
-/// What the chosen heaps are made of. Each line narrows the list to its kind.
-fn side(app: &App) -> El<'_> {
-    let p = app.p;
-    let mut kinds: Vec<_> = (0..KINDS.len())
-        .map(|k| (k, app.sum(|age| app.has(age), Some(k))))
-        .filter(|(k, (files, _))| *files > 0 || app.kind == Some(*k))
-        .collect();
-    kinds.sort_by_key(|(_, (files, size))| std::cmp::Reverse((*size, *files)));
-    let most = kinds.first().map_or(1, |(_, (_, size))| (*size).max(1));
-
-    let mut lines = Column::new().spacing(2);
-    for (k, (files, size)) in kinds {
-        let on = app.kind == Some(k);
-        let faint = app.kind.is_some() && !on;
-        let color = if faint {
-            mix(p.kinds[k], p.surface, 0.62)
-        } else {
-            p.kinds[k]
-        };
-        let ink = if faint { p.ink2 } else { p.ink };
-        let share = ((size as f64 / most as f64 * 1000.0) as u16).max(4);
-        let bar = flow(vec![
-            container(space().height(4))
-                .width(iced::FillPortion(share))
-                .style(rounded(color, 2.0))
-                .into(),
-            space().width(iced::FillPortion(1001 - share.min(1000))).into(),
-        ]);
-        let words = flow(vec![
-            label(words::kind(KINDS[k]), 14.0, ink).into(),
-            label(words::number(files), 12.5, p.ink2).into(),
-            gap(),
-            label(words::size(size), 13.5, ink).font(BOLD).into(),
-        ])
-        .spacing(8);
-        lines = lines.push(
-            button(column![words, bar].spacing(4))
-                .width(Fill)
-                .padding([5.0, OUT])
-                .style(press(on.then_some(p.tint), p.hover, ink, 8.0))
-                .on_press(Message::Kind(k)),
-        );
-    }
-    column![
-        container(label(t("الأنواع", "Kinds"), 15.0, p.ink).font(BOLD))
-            .width(Fill)
-            .align_x(start())
-            .padding(Padding::ZERO.left(OUT).right(OUT + STRIP))
-            .center_y(TABS),
-        scrollable(container(lines).padding(Padding::ZERO.right(STRIP)))
-            .height(Fill)
-            .direction(thin())
-            .style(scroll(p)),
-    ]
-    .width(SIDE)
-    .into()
-}
-
 fn thin() -> scrollable::Direction {
     scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(6).scroller_width(6).margin(2))
 }
@@ -640,10 +734,11 @@ fn thin() -> scrollable::Direction {
 
 fn list(app: &App) -> El<'_> {
     let p = app.p;
-    let tab = |name: String, tab: Tab| -> El<'_> {
+    let tab = |mark: char, name: String, tab: Tab| -> El<'_> {
         let on = app.tab == tab;
         let ink = if on { p.ink } else { p.ink2 };
-        button(label(name, 15.0, ink).font(if on { BOLD } else { FONT }))
+        let words = label(name, 15.0, ink).font(if on { BOLD } else { FONT });
+        button(flow(vec![icon(mark, 15.0, if on { p.accent } else { ink }), words.into()]).spacing(7))
             .padding([6.0, OUT])
             .style(press(on.then_some(p.tint), p.hover, ink, 8.0))
             .on_press(Message::Tab(tab))
@@ -658,32 +753,18 @@ fn list(app: &App) -> El<'_> {
         }
     };
     let mut head = vec![
-        tab(t("الأثقل", "Heaviest").into(), Tab::Files),
-        tab(with(t("يمكن مكررة", "Possible copies"), twins), Tab::Twins),
-        tab(with(t("المجلدات", "Folders"), app.folders.len() as u64), Tab::Folders),
+        tab('\u{e530}', t("الأثقل", "Heaviest").into(), Tab::Files),
+        tab('\u{e09e}', with(t("يمكن مكررة", "Possible copies"), twins), Tab::Twins),
+        tab('\u{e33f}', with(t("المجلدات", "Folders"), app.folders.len() as u64), Tab::Folders),
         gap(),
     ];
-    if app.picked != 0 || app.kind.is_some() {
-        let mut what: Vec<&str> = app.kind.map(|k| words::kind(KINDS[k])).into_iter().collect();
-        if app.picked == OLD {
-            what.push(t("أقدم من سنة", "Over a year"));
-        } else {
-            what.extend((0..AGES).filter(|a| app.picked & (1 << a) != 0).map(age_name));
-        }
-        head.push(
-            button(
-                flow(vec![
-                    label(what.join(t("، ", ", ")), 13.5, p.accent).into(),
-                    label("✕", 12.0, p.accent).into(),
-                ])
-                .spacing(8),
-            )
-            .padding([5.0, OUT])
-            .style(press(Some(p.tint), mix(p.tint, p.accent, 0.12), p.accent, 14.0))
-            .on_press(Message::All)
+    head.push(
+        button(icon('\u{e1b2}', 15.0, p.ink2))
+            .padding([6.0, OUT])
+            .style(press(None, p.hover, p.ink2, 8.0))
+            .on_press(Message::List(false))
             .into(),
-        );
-    }
+    );
     // The ground of what is chosen can be seen, so that is what ends on the line.
     let (left, right) = if words::english() {
         (0.0, STRIP + OUT)
@@ -759,11 +840,11 @@ fn list(app: &App) -> El<'_> {
 
 /// How many characters of a name fit in a row.
 fn room(app: &App) -> usize {
-    ((app.size.width - 2.0 * EDGE - SIDE - 380.0) / 8.2).max(12.0) as usize
+    ((list_width(app) - 215.0) / 8.0).max(16.0) as usize
 }
 
 /// Where a file is, seen from the folder being looked at.
-fn place(app: &App, file: &Heavy) -> String {
+pub fn place(app: &App, file: &Heavy) -> String {
     let root = app.path.as_deref().unwrap_or(Path::new(""));
     let inside = file.folder.strip_prefix(root).unwrap_or(&file.folder);
     let steps: Vec<_> = inside.iter().map(|s| s.to_string_lossy()).collect();
@@ -780,17 +861,9 @@ fn file(app: &App, line: Line) -> El<'_> {
         return space().height(ROW).into();
     };
     let color = p.kinds[file.kind as usize];
-    let ext = file.name.rsplit_once('.').map_or("", |(_, ext)| ext).to_uppercase();
-    let tile = container(
-        label(
-            if ext.chars().count() > 4 { String::new() } else { ext },
-            10.5,
-            p.on_front,
-        )
-        .font(BOLD),
-    )
-    .center(38)
-    .style(rounded(mix(color, Color::BLACK, 0.16), 9.0));
+    let tile = container(icon(sign(file.kind as usize), 19.0, p.on_accent))
+        .center(38)
+    .style(rounded(color, 9.0));
     let room = room(app);
 
     let mut first = vec![label(named(&file.name, room), 14.5, p.ink).into()];
@@ -809,19 +882,19 @@ fn file(app: &App, line: Line) -> El<'_> {
         tile.into(),
         column![
             cell(flow(first).spacing(8), Fill),
-            cell(label(words::short(&place(app, file), room + 8), 12.5, p.ink2), Fill),
+            cell(
+                flow(vec![
+                    label(words::short(&place(app, file), room.saturating_sub(10).max(22)), 12.5, p.ink2).into(),
+                    dot(warmth(age), 6.0),
+                    label(words::ago(deep::now(), file.modified), 12.5, p.ink2).into(),
+                ])
+                .spacing(6),
+                Fill
+            ),
         ]
         .width(Fill)
         .clip(true)
         .into(),
-        cell(
-            flow(vec![
-                dot(warmth(age), 7.0),
-                label(words::ago(deep::now(), file.modified), 13.0, p.ink2).into(),
-            ])
-            .spacing(8),
-            118,
-        ),
         weight(words::size(file.size), p),
         icon('\u{e0b9}', 15.0, p.ink2),
     ];
@@ -839,27 +912,19 @@ fn folder<'a>(app: &'a App, folder: &'a Entry) -> El<'a> {
     let p = app.p;
     let known = app.totals.get(&folder.path);
     let room = room(app);
-    let (print, grown) = known.map_or((None, 0.0), |(c, since)| (Some(&c.print), app.grown(*since)));
-    let mark = Papers {
-        papers: papers(p, print, |h| (0.24 + 0.6 * h) * grown),
-        front: 13.0,
-        front_color: p.front,
-        split: 0.0,
-        from_right: !words::english(),
-    }
-    .view(76.0, 38.0);
+    let mark = donut(p, known.map(|c| &c.print), 38.0);
     let detail = match known {
         None => t("يعدّ…", "Counting…").into(),
-        Some((c, _)) if c.files + c.folders == 0 => t("فاضي", "Empty").into(),
-        Some((c, _)) if c.folders == 0 => words::files(c.files),
-        Some((c, _)) => format!(
+        Some(c) if c.files + c.folders == 0 => t("فاضي", "Empty").into(),
+        Some(c) if c.folders == 0 => words::files(c.files),
+        Some(c) => format!(
             "{} {} {}",
             words::files(c.files),
             t("في", "in"),
             words::folders(c.folders)
         ),
     };
-    let size = known.map_or(String::new(), |(c, _)| words::size(c.size));
+    let size = known.map_or(String::new(), |c| words::size(c.size));
     let cells = vec![
         mark,
         column![
@@ -891,16 +956,6 @@ fn entry<'a>(p: P, cells: Vec<El<'a>>, on_press: Message) -> El<'a> {
         .style(press(None, p.hover, p.ink, 10.0))
         .on_press(on_press);
     container(card).padding(Padding::ZERO.vertical(2)).height(ROW).into()
-}
-
-fn papers(p: P, print: Option<&Print>, height: impl Fn(f32) -> f32) -> [(f32, Color); PAPERS] {
-    let mut out = [(0.0, p.track); PAPERS];
-    for (slot, paper) in out.iter_mut().zip(print.into_iter().flatten()) {
-        if let Some((kind, weight)) = paper {
-            *slot = (height(*weight as f32 / 15.0), p.kinds[*kind as usize]);
-        }
-    }
-    out
 }
 
 fn quiet<'a>(p: P, glyph: char, title: &'a str, body: &'a str) -> El<'a> {

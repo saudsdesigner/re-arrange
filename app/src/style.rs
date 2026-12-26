@@ -43,6 +43,8 @@ pub struct Palette {
     pub kinds: [Color; 9],
 }
 
+/// The file manager has its light look; the window of the program is always dark.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub static LIGHT: Palette = Palette {
     rail: hex(0x1a1215),
     rail_ink: hex(0xf4f2ed),
@@ -64,48 +66,49 @@ pub static LIGHT: Palette = Palette {
     front: hex(0x4c1629),
     on_front: hex(0xf7f5f0),
     kinds: [
-        hex(0x3a74b8),
-        hex(0xa5501c),
-        hex(0x0f8a74),
-        hex(0xa97912),
-        hex(0x96406a),
-        hex(0x4f8f49),
-        hex(0x6a4c9e),
-        hex(0xc65f5b),
-        hex(0x868a93),
+        hex(0xd4601c),
+        hex(0xb3224f),
+        hex(0x6a45b0),
+        hex(0xb57d0c),
+        hex(0x83307a),
+        hex(0xb4714c),
+        hex(0xc23122),
+        hex(0x8a5c6a),
+        hex(0x7c7479),
     ],
 };
 
 pub static DARK: Palette = Palette {
-    rail: hex(0x0f0a0c),
-    rail_ink: hex(0xf3f1ec),
-    rail_dim: hex(0x9698a0),
-    rail_hover: hex(0x261b1f),
-    hearth: hex(0x260d18),
-    surface: hex(0x121316),
-    panel: hex(0x17191d),
-    line: hex(0x2a2c33),
-    ink: hex(0xf3f1ec),
-    ink2: hex(0xa4a6ad),
-    accent: hex(0xffb27d),
+    rail: hex(0x10080b),
+    rail_ink: hex(0xfff1e4),
+    rail_dim: hex(0xa98d95),
+    rail_hover: hex(0x2c1720),
+    hearth: hex(0x1b0e13),
+    surface: hex(0x160c11),
+    panel: hex(0x1b0e13),
+    line: hex(0x33202a),
+    ink: hex(0xf6e9e2),
+    ink2: hex(0xb7959c),
+    accent: hex(0xffc46b),
     on_accent: hex(0x2a0a16),
-    accent_hover: hex(0xffc9a3),
-    tint: hex(0x301d21),
-    hover: hex(0x1e2026),
-    track: hex(0x2a2c33),
-    warn: hex(0xe8a96a),
+    accent_hover: hex(0xffd690),
+    tint: hex(0x34202a),
+    hover: hex(0x251419),
+    track: hex(0x33202a),
+    warn: hex(0xffb27d),
     front: hex(0x5e1d35),
     on_front: hex(0xf7f5f0),
+    // The embers of the halo.
     kinds: [
-        hex(0x4d8bce),
-        hex(0xae5a2a),
-        hex(0x1a9883),
-        hex(0xc19438),
-        hex(0xb36681),
-        hex(0x72b06b),
-        hex(0x8368aa),
-        hex(0xdb7f7a),
-        hex(0x7f838c),
+        hex(0xff8f55),
+        hex(0xd43f69),
+        hex(0x9b6fd8),
+        hex(0xffc46b),
+        hex(0xa9489a),
+        hex(0xf0b394),
+        hex(0xef5a46),
+        hex(0xb08794),
+        hex(0x7d6e74),
     ],
 };
 
@@ -115,6 +118,20 @@ pub const ENAMEL: Color = hex(0x9a2444);
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const WIRE: Color = hex(0xffcf94);
 
+/// The same colours fired deep, for enamel that pale words are written on.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const GEMS: [Color; 9] = [
+    hex(0x8e3c10),
+    hex(0x7c1637),
+    hex(0x46297e),
+    hex(0x74500a),
+    hex(0x5a1f54),
+    hex(0x7a4a30),
+    hex(0x83190f),
+    hex(0x5c3a45),
+    hex(0x4c464a),
+];
+
 pub type P = &'static Palette;
 
 pub const FONT: Font = Font::with_name("IBM Plex Sans Arabic");
@@ -123,6 +140,12 @@ pub const BOLD: Font = Font {
     ..Font::with_name("IBM Plex Sans Arabic")
 };
 pub const ICONS: Font = Font::with_name("lucide");
+
+/// How long ago, as the colour of an ember that goes to ash.
+pub fn warmth(age: usize) -> Color {
+    const HEAT: [u32; 7] = [0xffc46b, 0xffa15a, 0xf0774c, 0xd25049, 0x9c4050, 0x76525c, 0x655c63];
+    hex(HEAT[age])
+}
 
 pub fn theme(p: P) -> Theme {
     Theme::custom(
