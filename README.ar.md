@@ -1,14 +1,14 @@
 <p align="center"><a href="README.md">English</a> | <b>العربية</b></p>
 
 <p align="center">
-  <a href="https://re-arrange.pixlorm-des.com/"><img src="docs/banner-ar.png" alt="RE Arrange: اعرف ما في المجلد قبل أن تفتحه" width="100%"></a>
+  <a href="https://re-arrange.pixlorm-des.com/ar/"><img src="docs/banner-ar.png" alt="RE Arrange: اعرف ما في المجلد قبل أن تفتحه" width="100%"></a>
 </p>
 
 <div dir="rtl">
 
 <h3 align="center">
-  <a href="https://re-arrange.pixlorm-des.com/">موقع الأداة</a> &nbsp;·&nbsp;
-  <a href="https://re-arrange.pixlorm-des.com/#systems">التنزيل</a> &nbsp;·&nbsp;
+  <a href="https://re-arrange.pixlorm-des.com/ar/">موقع الأداة</a> &nbsp;·&nbsp;
+  <a href="https://re-arrange.pixlorm-des.com/ar/#systems">التنزيل</a> &nbsp;·&nbsp;
   <a href="https://ko-fi.com/saudsdesigner">ادعم الأداة</a>
 </h3>
 

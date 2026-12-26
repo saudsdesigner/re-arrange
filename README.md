@@ -1,11 +1,11 @@
 <p align="center"><b>English</b> | <a href="README.ar.md">العربية</a></p>
 
 <p align="center">
-  <a href="https://re-arrange.pixlorm-des.com/en/"><img src="docs/banner.png" alt="RE Arrange: know what is in a folder before you open it" width="100%"></a>
+  <a href="https://re-arrange.pixlorm-des.com/"><img src="docs/banner.png" alt="RE Arrange: know what is in a folder before you open it" width="100%"></a>
 </p>
 
 <h3 align="center">
-  <a href="https://re-arrange.pixlorm-des.com/en/">Website</a> &nbsp;·&nbsp;
+  <a href="https://re-arrange.pixlorm-des.com/">Website</a> &nbsp;·&nbsp;
   <a href="#download">Download</a> &nbsp;·&nbsp;
   <a href="https://ko-fi.com/saudsdesigner">Support</a>
 </h3>

@@ -1,4 +1,4 @@
-# Writes site/index.html and site/en/index.html. Run from here: python page.py
+# Writes site/index.html (English, the front page) and site/ar/index.html. Run from here: python page.py
 import html, math, os
 C=dict(image='#ff8f55',video='#d43f69',audio='#9b6fd8',design='#ffc46b',document='#a9489a',code='#f0b394',archive='#ef5a46')  # the program's own colours, as in site/live.js
 K=dict(image=('صور','images'),video=('فيديو','videos'),audio=('صوت','audio files'),design=('تصميم','design files'),document=('مستندات','documents'),code=('كود','code files'),archive=('ملفات مضغوطة','archives'))
@@ -28,7 +28,7 @@ FILE=dict(win='RE-Arrange.exe',mac='RE-Arrange.dmg',linux='RE-Arrange.deb')
 READY={k for k,f in FILE.items() if k=='win' or os.path.exists('site/'+f)}
 VERSION=re.search(r'version = "(.+?)"',open('Cargo.toml').read())[1]
 T=dict(
-ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بيكسلورم',wide=323,
+ar=dict(dir='rtl',up='../',other=('../','English','en'),star='نجمة',home='بيكسلورم',wide=323,
  title='RE Arrange: اعرف ما في المجلد قبل أن تفتحه',about='برنامج لنظام Windows يعرض عدد ملفات كل مجلد وأنواعها بجانب اسمه في File Explorer.',
  h1='اعرف ما في أي مجلد قبل أن تفتحه',p='ترى بجانب كل مجلد عدد ملفاته. وبنقرة واحدة تعرف أنواعها وأحجامها وأسماءها.',
  get='تنزيل لنظام Windows',small='ملف واحد بحجم 5 MB، ولا يحتاج إلى تثبيت.',other_os='البرنامج متاح لنظام Windows فقط في الوقت الحالي.',list='انقر أي مجلد',
@@ -69,7 +69,7 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بي�
  steps=[('ضع الملف في مكان ثابت، مثل مجلد Documents.',''),('افتحه مرة واحدة.','قد يعرض Windows رسالة تحذير، لأن البرنامج جديد ولا يحمل توقيعًا رقميًا بعد. اضغط More info ثم Run anyway.'),('افتح أي مجلد في File Explorer، وستجد الأرقام بجانب المجلدات.','يمكنك إغلاق نافذة البرنامج، وستبقى الأرقام.')],
  off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',made='مكتوب بلغة Rust.',legal='رخص المكتبات',
  ends=dict(get='التنزيل',use='ابدأ',help='المساعدة والدعم',tour='جرّب المزايا',how='كيف تبدأ',bug='أبلغ عن مشكلة',code='الكود على GitHub')),
-en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home='Pixlorm',wide=339,
+en=dict(dir='ltr',up='',other=('ar/','العربية','ar'),star='Star',home='Pixlorm',wide=339,
  title='RE Arrange: know what is in a folder before you open it',about='A Windows program that shows the number and kinds of files beside every folder in File Explorer.',
  h1='Know what is in a folder before you open it',p='See the number of files beside every folder. One click shows their kinds, sizes and names.',
  get='Download for Windows',small='One 5 MB file, nothing to install.',other_os='The program is only available for Windows right now.',list='Click any folder',
@@ -354,4 +354,8 @@ for l,t in T.items():
 </body>
 </html>
 '''
-    open('site/en/index.html' if en else 'site/index.html','w',encoding='utf8',newline='\n').write(page)
+    os.makedirs('site/ar',exist_ok=True)
+    open('site/index.html' if en else 'site/ar/index.html','w',encoding='utf8',newline='\n').write(page)
+# English used to live at en/: whoever still has that address is taken to the front page.
+os.makedirs('site/en',exist_ok=True)
+open('site/en/index.html','w',encoding='utf8',newline='\n').write('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0; url=../">\n<title>RE Arrange</title>\n</head>\n<body><a href="../">RE Arrange</a></body>\n</html>\n')

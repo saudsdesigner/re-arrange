@@ -6,7 +6,7 @@
   const say = rest.dataset;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const en = document.documentElement.lang === "en";
-  const pics = `${en ? "../" : ""}pics/`;
+  const pics = `${en ? "" : "../"}pics/`;
   const seen = (el, share, then) => new IntersectionObserver(([entry], watch) => {
     if (entry.isIntersecting) { watch.disconnect(); then(); }
   }, { threshold: share }).observe(el);

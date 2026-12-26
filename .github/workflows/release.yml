@@ -45,7 +45,7 @@ jobs:
 
           The numbers on folders are available on Windows only so far. The program is new and not yet signed, so Windows and macOS warn before the first run. \`SHA256SUMS\` lets you check a file.
 
-          [Website](${site}en/)
+          [Website]($site)
 
           <div dir="rtl">
 
@@ -55,7 +55,7 @@ jobs:
 
           الأرقام على المجلدات متاحة حاليًا على Windows فقط. والبرنامج جديد لا يحمل توقيعًا رقميًا بعد، لذلك يظهر تحذير في Windows وmacOS قبل أول تشغيل. ويمكنك التحقق من أي ملف بمقارنة بصمته بما في \`SHA256SUMS\`.
 
-          [الموقع]($site)
+          [الموقع](${site}ar/)
 
           </div>
           NOTES
