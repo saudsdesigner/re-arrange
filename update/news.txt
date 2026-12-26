@@ -1,2 +1,2 @@
-أصبح التحديث التلقائي يعمل على Windows وmacOS وLinux.
-Automatic updates now work on Windows, macOS and Linux.
+شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
+New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.

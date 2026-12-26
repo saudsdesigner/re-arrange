@@ -254,80 +254,12 @@ fn paint(card: &mut Card, words: &mut Words, ops: &[Op], origin: (f32, f32)) {
                         on.FillEllipse(&circle(x, y, *r), &glaze);
                     }
                 }
-                Op::Petal {
-                    x,
-                    y,
-                    r,
-                    tall,
-                    from,
-                    sweep,
-                    foot,
-                    tip,
-                    rim,
-                    alpha,
-                } => {
-                    if *alpha <= 0.003 || *tall <= 0.3 || *sweep <= 0.002 {
+                Op::Dot { x, y, r, ink } => {
+                    if ink.a <= 0.003 || *r <= 0.0 {
                         continue;
                     }
-                    let Ok(leaf) = card.petal(*r) else { continue };
-                    let Ok(fill) = card.wash(foot.fade(*alpha), tip.fade(*alpha)) else {
-                        continue;
-                    };
-                    fill.SetStartPoint(Vector2 { x: 0.0, y: 0.0 });
-                    fill.SetEndPoint(Vector2 { x: 0.0, y: leaf.size });
-                    let mut before = Matrix3x2::identity();
-                    on.GetTransform(&mut before);
-                    // Stood on the circle, facing outwards, as wide and as tall as asked.
-                    let (sin, cos) = (from + sweep / 2.0).sin_cos();
-                    let wide = r * sweep / leaf.size * before.m11;
-                    let high = tall / leaf.size * before.m22;
-                    let (x, y) = (x - origin.0 + r * sin, y - origin.1 - r * cos);
-                    on.SetTransform(&Matrix3x2 {
-                        m11: cos * wide,
-                        m12: sin * wide,
-                        m21: sin * high,
-                        m22: -cos * high,
-                        m31: x * before.m11 + before.m31,
-                        m32: y * before.m22 + before.m32,
-                    });
-                    on.DrawGeometryRealization(&leaf.body, &fill);
-                    if rim.a > 0.003 {
-                        brush.SetColor(&dip(&rim.fade(*alpha)));
-                        on.DrawGeometryRealization(&leaf.edge, brush);
-                    }
-                    on.SetTransform(&before);
-                }
-                Op::Engraving { x, y, r, light, ink } => {
-                    if ink.a <= 0.003 || *r <= 1.0 {
-                        continue;
-                    }
-                    let Ok(rose) = card.rose() else { continue };
-                    let by = r / ROSE;
-                    // Everything below is drawn as large as it was cut, then brought to size.
-                    let (sin, cos) = light.sin_cos();
-                    let shine = card.shine(*ink);
-                    if let Ok(shine) = shine {
-                        shine.SetStartPoint(Vector2 {
-                            x: -ROSE * cos,
-                            y: -ROSE * sin,
-                        });
-                        shine.SetEndPoint(Vector2 {
-                            x: ROSE * cos,
-                            y: ROSE * sin,
-                        });
-                        let mut before = Matrix3x2::identity();
-                        on.GetTransform(&mut before);
-                        on.SetTransform(&Matrix3x2 {
-                            m11: by * before.m11,
-                            m12: 0.0,
-                            m21: 0.0,
-                            m22: by * before.m22,
-                            m31: (x - origin.0) * before.m11 + before.m31,
-                            m32: (y - origin.1) * before.m22 + before.m32,
-                        });
-                        on.DrawGeometryRealization(&rose, &shine);
-                        on.SetTransform(&before);
-                    }
+                    brush.SetColor(&dip(ink));
+                    on.FillEllipse(&circle(x - origin.0, y - origin.1, *r), brush);
                 }
                 Op::Plate { at, round, top, foot } => {
                     if top.a.max(foot.a) <= 0.003 || at.w <= 0.0 || at.h <= 0.0 {
@@ -435,17 +367,6 @@ fn mixture(from: Ink, to: Ink) -> ([u32; 2], [Ink; 2], f32) {
     (key, whole, strength)
 }
 
-/// A petal, cut once for about this size.
-#[derive(Clone)]
-struct Leaf {
-    size: f32,
-    body: ID2D1GeometryRealization,
-    edge: ID2D1GeometryRealization,
-}
-
-/// How large the engraving was cut.
-const ROSE: f32 = 100.0;
-
 /// The graphics card, ready to draw. Let go of when no file manager is open.
 struct Card {
     gpu: ID3D11Device,
@@ -453,14 +374,10 @@ struct Card {
     brush: ID2D1SolidColorBrush,
     factory: ID2D1Factory,
     ends: ID2D1StrokeStyle,
-    /// The engraving, cut once and kept.
-    rose: Option<ID2D1GeometryRealization>,
-    leaf: Option<Leaf>,
     /// Colours that run into each other, mixed once and used again. With the
     /// frame each was last needed in.
     washes: HashMap<[u32; 2], (ID2D1LinearGradientBrush, u32)>,
     glazes: HashMap<[u32; 2], (ID2D1RadialGradientBrush, u32)>,
-    shine: Option<(u32, ID2D1LinearGradientBrush)>,
     /// Pictures already on the card, and the frame each was last drawn in.
     pictures: HashMap<u64, (ID2D1Bitmap1, u32)>,
     round: u32,
@@ -507,22 +424,17 @@ impl Card {
                 },
                 None,
             )?;
-            let mut card = Card {
+            let card = Card {
                 gpu,
                 context,
                 brush,
                 factory,
                 ends,
-                rose: None,
-                leaf: None,
                 washes: HashMap::new(),
                 glazes: HashMap::new(),
-                shine: None,
                 pictures: HashMap::new(),
                 round: 0,
             };
-            // Now, and not in the first moment of an opening panel.
-            let _ = card.rose();
             Ok(card)
         }
     }
@@ -571,93 +483,6 @@ impl Card {
         wash.SetOpacity(strength);
         self.glazes.insert(key, (wash.clone(), self.round));
         Ok(wash)
-    }
-
-    /// Bright through the middle, where the engraving throws the light back.
-    unsafe fn shine(&mut self, ink: Ink) -> Result<ID2D1LinearGradientBrush> {
-        let ([key, _], [ink, _], strength) = mixture(ink, ink);
-        if let Some((_, shine)) = self.shine.as_ref().filter(|s| s.0 == key) {
-            shine.SetOpacity(strength);
-            return Ok(shine.clone());
-        }
-        let stops = self.stops(&[
-            (0.0, ink.fade(0.24)),
-            (0.26, ink.fade(0.10)),
-            (0.5, ink),
-            (0.74, ink.fade(0.10)),
-            (1.0, ink.fade(0.24)),
-        ])?;
-        let shape = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES::default();
-        let shine = self.context.CreateLinearGradientBrush(&shape, None, &stops)?;
-        shine.SetOpacity(strength);
-        self.shine = Some((key, shine.clone()));
-        Ok(shine)
-    }
-
-    /// Lines that run outwards in waves, each a little further round than the last.
-    unsafe fn rose(&mut self) -> Result<ID2D1GeometryRealization> {
-        if let Some(rose) = &self.rose {
-            return Ok(rose.clone());
-        }
-        const LINES: u32 = 108;
-        const STEPS: u32 = 26;
-        let shape = self.factory.CreatePathGeometry()?;
-        let pen = shape.Open()?;
-        for line in 0..LINES {
-            let angle = line as f32 / LINES as f32 * std::f32::consts::TAU;
-            let at = |step: u32| {
-                let t = step as f32 / STEPS as f32;
-                let r = ROSE * (0.47 + 0.52 * t);
-                let a = angle + 0.075 * (t * std::f32::consts::TAU * 1.5).sin();
-                Vector2 {
-                    x: r * a.sin(),
-                    y: -r * a.cos(),
-                }
-            };
-            pen.BeginFigure(at(0), D2D1_FIGURE_BEGIN_HOLLOW);
-            for step in 1..=STEPS {
-                pen.AddLine(at(step));
-            }
-            pen.EndFigure(D2D1_FIGURE_END_OPEN);
-        }
-        pen.Close()?;
-        let rose = self.context.CreateStrokedGeometryRealization(&shape, 0.1, 0.95, None)?;
-        self.rose = Some(rose.clone());
-        Ok(rose)
-    }
-
-    /// Full at the shoulders and drawn in below the tip, as in old illuminations.
-    unsafe fn petal(&mut self, r: f32) -> Result<Leaf> {
-        let size = r * 0.225;
-        if let Some(leaf) = self.leaf.as_ref().filter(|l| (0.8..1.25).contains(&(l.size / size))) {
-            return Ok(leaf.clone());
-        }
-        // Around it is wider than at its foot, as the circle is.
-        let at = |t: f32, up: f32| Vector2 {
-            x: (t - 0.5) * (1.0 + 0.225 * up) * size,
-            y: up * size,
-        };
-        let curve = |a, b, c| D2D1_BEZIER_SEGMENT {
-            point1: a,
-            point2: b,
-            point3: c,
-        };
-        let shape = self.factory.CreatePathGeometry()?;
-        let pen = shape.Open()?;
-        pen.BeginFigure(at(0.10, 0.0), D2D1_FIGURE_BEGIN_FILLED);
-        pen.AddBezier(&curve(at(0.0, 0.16), at(-0.01, 0.52), at(0.16, 0.68)));
-        pen.AddBezier(&curve(at(0.30, 0.80), at(0.44, 0.80), at(0.5, 1.0)));
-        pen.AddBezier(&curve(at(0.56, 0.80), at(0.70, 0.80), at(0.84, 0.68)));
-        pen.AddBezier(&curve(at(1.01, 0.52), at(1.0, 0.16), at(0.90, 0.0)));
-        pen.EndFigure(D2D1_FIGURE_END_CLOSED);
-        pen.Close()?;
-        let leaf = Leaf {
-            size,
-            body: self.context.CreateFilledGeometryRealization(&shape, 0.05)?,
-            edge: self.context.CreateStrokedGeometryRealization(&shape, 0.05, 0.9, None)?,
-        };
-        self.leaf = Some(leaf.clone());
-        Ok(leaf)
     }
 
     unsafe fn arc(&self, x: f32, y: f32, r: f32, from: f32, sweep: f32) -> Result<ID2D1PathGeometry> {

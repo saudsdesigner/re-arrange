@@ -193,7 +193,10 @@ fn the_halo_tells_what_lies_there() {
     assert_eq!((w.app.picked, w.app.kind), (0, None));
 
     let old = words::size(w.app.sum(|age| view::OLD & (1 << age) != 0, None).1);
-    w.click(&words::led(format!("{}{old} ما تعدّلت من أكثر من سنة", words::t("\u{200e}", ""))));
+    w.click(&words::led(format!(
+        "{}{old} ما تعدّلت من أكثر من سنة",
+        words::t("\u{200e}", "")
+    )));
     assert_eq!(w.app.lines.len(), 92, "80 pictures, 9 backups, 2 covers and a guide");
     assert!(w.app.halo.scene.old);
     w.shoot("ar-old");
@@ -491,7 +494,15 @@ fn nothing_breaks_whatever_is_pressed_at_any_size() {
         odd.join(&long),
         temp.0.join("no such folder"),
     ];
-    let sizes = [(960, 560), (980, 600), (1220, 760), (1920, 1040), (2560, 1400), (400, 300), (60, 40)];
+    let sizes = [
+        (960, 560),
+        (980, 600),
+        (1220, 760),
+        (1920, 1040),
+        (2560, 1400),
+        (400, 300),
+        (60, 40),
+    ];
     let mut seed: u64 = 7;
     let mut roll = move |below: usize| {
         seed = seed * 16_807 % 2_147_483_647;
@@ -499,7 +510,10 @@ fn nothing_breaks_whatever_is_pressed_at_any_size() {
     };
     let mut w = Window::open(false, Some(temp.0.clone()));
     // A longer beating, when asked for.
-    let steps = std::env::var("RE_ARRANGE_ROUGH").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
+    let steps = std::env::var("RE_ARRANGE_ROUGH")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(60);
     for step in 0..steps {
         match roll(16) {
             0 => w.send(Message::Go(folders[roll(folders.len())].clone())),

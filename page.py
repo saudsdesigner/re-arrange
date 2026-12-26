@@ -3,15 +3,15 @@ import html, math, os
 C=dict(image='#4d8bce',video='#c96a35',audio='#1fa88f',design='#c9a044',document='#c0748f',code='#72b06b',archive='#9279ba')
 K=dict(image=('صور','images'),video=('فيديو','videos'),audio=('صوت','audio files'),design=('تصميم','design files'),document=('مستندات','documents'),code=('كود','code files'),archive=('ملفات مضغوطة','archives'))
 # picture in Arabic, picture in English, height, names, kinds
-F=[(6,1,1602,'هوية المقهى','Cafe identity',dict(image=90,design=31)),(4,3,1172,'فيلم المعرض','Expo film',dict(video=27,audio=14)),
-(1,4,1602,'تصوير المنتجات','Product photos',dict(image=180)),(5,0,1602,'نسخ احتياطية','Backups',dict(archive=7,video=1,design=1)),
-(3,2,1602,'عقود وفواتير','Contracts and invoices',dict(document=70)),(0,6,1100,'website','website',dict(code=141)),(2,5,1602,'تصوير زواج 2024','Wedding 2024',dict(image=160,video=1))]
+F=[(6,1,860,'هوية المقهى','Cafe identity',dict(image=90,design=31)),(4,3,780,'فيلم المعرض','Expo film',dict(video=27,audio=14)),
+(1,4,860,'تصوير المنتجات','Product photos',dict(image=180)),(5,0,860,'نسخ احتياطية','Backups',dict(archive=7,video=1,design=1)),
+(3,2,860,'عقود وفواتير','Contracts and invoices',dict(document=70)),(0,6,712,'website','website',dict(code=141)),(2,5,860,'تصوير زواج 2024','Wedding 2024',dict(image=160,video=1))]
 def ring(kinds):
-    n=sum(kinds.values()); r=6.4; c=2*math.pi*r; at=0; out=''; gap=1.1 if len(kinds)>1 else 0
+    n=sum(kinds.values()); r=6.6; c=2*math.pi*r; at=0; out=''; gap=1.1 if len(kinds)>1 else 0
     # nothing may be too small to be seen
     share={k:max(v/n,.07) for k,v in kinds.items()}; s=sum(share.values())
     for k,v in share.items():
-        l=v/s*c; out+=f'<circle cx="9" cy="9" r="{r}" fill="none" stroke="{C[k]}" stroke-width="2.6" stroke-dasharray="{l-gap:.2f} {c:.2f}" stroke-dashoffset="{-at:.2f}"/>'; at+=l
+        l=v/s*c; out+=f'<circle cx="9" cy="9" r="{r}" fill="none" stroke="{C[k]}" stroke-width="3.4" stroke-dasharray="{l-gap:.2f} {c:.2f}" stroke-dashoffset="{-at:.2f}"/>'; at+=l
     return f'<svg viewBox="0 0 18 18" aria-hidden="true"><g transform="rotate(-90 9 9)">{out}</g></svg>'
 DIR='<svg class="dir" viewBox="0 0 24 20" aria-hidden="true"><path fill="#d9a441" d="M2 4a2.5 2.5 0 0 1 2.5-2.5h4.6c.7 0 1.300.3 1.800.8L12.500 4H19.500A2.500 2.500 0 0 1 22 6.500V10H2z"/><path fill="#ffd27a" d="M2 7.500h20v8.500a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 16z"/></svg>'
 import re
@@ -33,8 +33,9 @@ ar=dict(dir='rtl',up='',other=('en/','English','en'),star='نجمة',home='بي�
  h1='اعرف ما في أي مجلد قبل أن تفتحه',p='ترى بجانب كل مجلد عدد ملفاته. وبنقرة واحدة تعرف أنواعها وأحجامها وأسماءها.',
  get='تنزيل لنظام Windows',small='ملف واحد بحجم 5 MB، ولا يحتاج إلى تثبيت.',other_os='البرنامج متاح لنظام Windows فقط في الوقت الحالي.',list='انقر أي مجلد',
  alt='لوحة مجلد {n}: عدد الملفات {t}، {k}',
- h2='أين ذهبت مساحة جهازك؟',p2='كل جمرة هنا جزء من مساحة المجلد. الجمر المتوهج ملفات جديدة، والرماد ملفات لم تتغير منذ زمن. انقر أي كومة لترى ما فيها.',
- place='أعمالي',total=('73 GB','في 723 ملفًا'),old=('36 GB','لم تتغير منذ أكثر من سنة'),kinds='الأنواع',heavy='الأكبر حجمًا',ages='الأكوام حسب آخر تعديل',
+ h2='أين ذهبت مساحة جهازك؟',p2='حلقة الجمر هي المجلد: لكل نوع من الملفات قوس بقدر ما يشغل من المساحة. انقر قوسًا لترى أكبر ملفاته، أو اختر عمرًا من الأسفل.',
+ more='وفي أعلى النافذة أيقونة لكل مكان ولكل قرص، وحلقة تبيّن امتلاء القرص، وزرّا الرجوع والتقدّم.',
+ place='أعمالي',total=('73 GB','في 723 ملفًا'),old=('36 GB','لم تتغير منذ أكثر من سنة'),kinds='الأنواع',heavy='الأكبر حجمًا',ages='المساحة حسب آخر تعديل',
  hd='أنظمة التشغيل والإصدارات',pd='اختر نظامك لترى ما يناسبه. والإصدارات الجديدة تصلك تلقائيًا على الأنظمة الثلاثة.',yours='جهازك',
  ht='جرّب المزايا قبل التنزيل',pt='كل المزايا تعمل من أول تشغيل. غيّر أي مفتاح، وشاهد ما يحدث على الشاشة.',
  switches=[('numbers','الأرقام على المجلدات','عدد الملفات بجانب كل مجلد.'),('start','التشغيل مع Windows','يعود البرنامج كلما شغّلت الجهاز.'),
@@ -73,8 +74,9 @@ en=dict(dir='ltr',up='../',other=('../','العربية','ar'),star='Star',home=
  h1='Know what is in a folder before you open it',p='See the number of files beside every folder. One click shows their kinds, sizes and names.',
  get='Download for Windows',small='One 5 MB file, nothing to install.',other_os='The program is only available for Windows right now.',list='Click any folder',
  alt='The panel of the folder {n}: {t} files, {k}',
- h2='Where did your space go?',p2='Every coal here is a piece of the folder. Glowing coals are new files. Ash is files nobody has changed for a long time. Click a heap to see what is in it.',
- place='My work',total=('73 GB','in 723 files'),old=('36 GB','not changed for over a year'),kinds='Kinds',heavy='Largest files',ages='Heaps by last change',
+ h2='Where did your space go?',p2='The ring of embers is the folder: every kind of file has an arc as long as the space it takes. Click an arc to see its largest files, or pick an age below.',
+ more='Along the top there is an icon for every place and drive, a ring that shows how full each drive is, and buttons to go back and forward.',
+ place='My work',total=('73 GB','in 723 files'),old=('36 GB','not changed for over a year'),kinds='Kinds',heavy='Largest files',ages='Space by last change',
  hd='Systems and versions',pd='Choose your system to see what fits it. New versions reach you automatically on all three.',yours='Your computer',
  ht='Try the features before you download',pt='Every feature works from the first start. Flip a switch and watch the screen.',
  switches=[('numbers','Numbers on folders','The number of files beside every folder.'),('start','Start with Windows','The program comes back whenever you start your computer.'),
@@ -182,7 +184,7 @@ for l,t in T.items():
     desk=''.join(folder(f,f'button type="button" data-n="{f[1] if en else f[0]}" data-high="{f[2]}"') for f in F[:5])
     done=''.join(folder(f,'div') for f in F[:5])
     marks=''.join(f'''
-        <button type="button" aria-pressed="{str(n==0).lower()}" data-src="{u}pics/sign-{l}-{k}.webp" data-high="{high}" data-alt="{e(t['signalt'].format(n=a))}">{ico(k)}<span><b>{e(a)}</b> <small>{b}</small></span></button>''' for n,((k,a,b),high) in enumerate(zip(t['signs'],(1598,1382,1602))))
+        <button type="button" aria-pressed="{str(n==0).lower()}" data-src="{u}pics/sign-{l}-{k}.webp" data-high="{high}" data-alt="{e(t['signalt'].format(n=a))}">{ico(k)}<span><b>{e(a)}</b> <small>{b}</small></span></button>''' for n,((k,a,b),high) in enumerate(zip(t['signs'],(960,756,1242))))
     plus=lambda n: f'<em class="plus" dir="ltr">+{n}</em>'
     warn=f'<em class="fake">{ico("poses")}</em>'
     look=''.join(f'<li><{tag}>{DIR}<span dir="auto">{e(name)}</span><span class="count">{ring(kinds)}{sum(kinds.values())}{more}</span></{tag.split()[0]}></li>' for name,kinds,more,tag in zip(t['loads'],
@@ -242,13 +244,13 @@ for l,t in T.items():
       <div class="files" role="group" aria-label="{e(t['list'])}">
         <strong>{e(t['list'])}</strong>{rows}
       </div>
-      <div class="panel" aria-live="polite"><img src="{first[0]}" alt="{e(first[1])}" width="698" height="{first[2]}"></div>
+      <div class="panel" aria-live="polite"><img src="{first[0]}" alt="{e(first[1])}" width="626" height="{first[2]}"></div>
     </div>
   </main>
 </div>
 <section class="fire">
   <div class="wrap">
-    <div class="say"><h2>{e(t['h2'])}</h2><p>{e(t['p2'])}</p></div>
+    <div class="say"><h2>{e(t['h2'])}</h2><p>{e(t['p2'])}</p><p>{e(t['more'])}</p></div>
     <div class="live">
       <div class="head"><strong>{e(t['place'])}</strong><span><bdi>{t['total'][0]}</bdi> {e(t['total'][1])}</span><button type="button" class="old" aria-pressed="false"><bdi>{t['old'][0]}</bdi> {e(t['old'][1])}</button></div>
       <div class="bed"><canvas aria-hidden="true"></canvas></div>
@@ -282,7 +284,7 @@ for l,t in T.items():
         </div>
         <div class="screen" role="group" aria-label="{e(t['screen'])}">
           <div class="win"><div class="bar"><span>{e(t['docs'])}</span><svg viewBox="0 0 44 10" aria-hidden="true"><path d="M1 5h8M18.500 1.500h7v7h-7zM35 1l8 8m0-8-8 8"/></svg></div><ul>{desk}</ul></div>
-          <div class="peek" hidden><img alt="" width="698" height="1602"></div>
+          <div class="peek" hidden><img alt="" width="626" height="860"></div>
           <div class="menu" role="menu" hidden>{menu}</div>
           <button type="button" class="big" hidden><img alt="{e(say['big'])}" width="1220" height="760"></button>
           <p class="note" aria-live="polite">{e(say['hint'])}</p>
@@ -299,7 +301,7 @@ for l,t in T.items():
         </div>
         <div class="screen look">
           <div class="win"><div class="bar"><span>{e(t['docs'])}</span><svg viewBox="0 0 44 10" aria-hidden="true"><path d="M1 5h8M18.500 1.500h7v7h-7zM35 1l8 8m0-8-8 8"/></svg></div><ul>{look}</ul></div>
-          <div class="sheet" aria-live="polite"><img src="{u}pics/sign-{l}-new.webp" alt="{e(t['signalt'].format(n=t['signs'][0][1]))}" width="698" height="1598" loading="lazy"></div>
+          <div class="sheet" aria-live="polite"><img src="{u}pics/sign-{l}-new.webp" alt="{e(t['signalt'].format(n=t['signs'][0][1]))}" width="626" height="960" loading="lazy"></div>
         </div>
       </div>
     </div>

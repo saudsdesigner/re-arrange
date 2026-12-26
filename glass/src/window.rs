@@ -7,7 +7,7 @@ use crate::{
     eyes::{host, Eyes, Host, Unread, View},
     paint::{Sheet, Words},
     peek::Album,
-    scene::{Deed, Scene},
+    scene::{Deed, Scene, SLOW},
     visits::Visits,
     words,
 };
@@ -252,6 +252,7 @@ pub fn run(setup: Setup) -> windows::core::Result<()> {
         let brain = Brain::new(Visits::open((setup.visits)()), || post(NEWS));
         let album = Album::new(|| post(NEWS));
         let mut scene = Scene::new(brain, album, (setup.look)(dark()));
+        scene.night = (setup.look)(true);
         scene.calm = !motion();
         let seen = Arc::new(Mutex::new(None));
         let (ask, asked) = channel();
@@ -342,6 +343,7 @@ unsafe fn pump() -> windows::core::Result<()> {
             }
             _ => {
                 MsgWaitForMultipleObjects(None, false, wait, QS_ALLINPUT);
+                with(Glass::drift);
             }
         }
         with(Glass::beat);
@@ -372,13 +374,25 @@ impl Glass {
         !self.scene.still()
     }
 
+    /// The embers of an open panel go on drifting for a while, at a slow pace.
+    fn drift(&mut self) {
+        if self.scene.drifting() && self.drawn.elapsed() >= SLOW {
+            self.frame();
+        }
+    }
+
     /// Milliseconds to sleep when nothing moves.
     fn pause(&self) -> u32 {
-        match self.target {
+        let wait = match self.target {
             Some(_) if self.lively.elapsed() < LIVELY => 8,
             Some((window, _)) if window == front() => 24,
             Some(_) => 400,
             None => 1000,
+        };
+        if self.scene.drifting() {
+            wait.min(SLOW.as_millis() as u32)
+        } else {
+            wait
         }
     }
 

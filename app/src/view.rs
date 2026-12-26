@@ -10,7 +10,7 @@ use iced::{
         button, column, container, mouse_area, opaque, row, scrollable, space, stack, text, text::Wrapping, toggler,
         tooltip, Column, Row,
     },
-    Center, Color, Element, Fill, Padding,
+    Center, Color, Element, Fill, FillPortion, Padding,
 };
 use re_arrange_core::{
     deep::{self, belongs_to_a_program, Heavy, AGES},
@@ -133,11 +133,18 @@ pub fn window(app: &App) -> El<'_> {
     };
     let mut body: Vec<El> = vec![container(stage).width(Fill).height(Fill).into()];
     if listed(app) {
+        // What is in the list stands on the window's line at its outer side. Its rows
+        // already keep `OUT` around their words, and `STRIP` on the right for the bar.
+        let (left, right) = if words::english() {
+            (OUT, EDGE - OUT - STRIP)
+        } else {
+            (EDGE - OUT, OUT - STRIP)
+        };
         body.push(
             container(list(app))
                 .width(list_width(app))
                 .height(Fill)
-                .padding(Padding::ZERO.left(OUT).right(OUT - STRIP))
+                .padding(Padding::ZERO.left(left).right(right))
                 .style(fill(p.surface))
                 .into(),
         );
@@ -214,6 +221,15 @@ fn wordy(app: &App, roomy: bool, state: &str) -> bool {
     name + places + drives + other + state + 2.0 * EDGE <= app.size.width
 }
 
+/// The room a place keeps at each side of what it shows.
+fn inside_of(wordy: bool) -> f32 {
+    if wordy {
+        10.0
+    } else {
+        9.0
+    }
+}
+
 /// The places to look at, and whether the numbers are running.
 fn bar(app: &App) -> El<'_> {
     let p = app.p;
@@ -246,7 +262,7 @@ fn bar(app: &App) -> El<'_> {
             cells.push(label(name, 14.0, ink).into());
         }
         let go = button(flow(cells).spacing(7))
-            .padding([6.0, if wordy { 10.0 } else { 9.0 }])
+            .padding([6.0, inside_of(wordy)])
             .style(press(here.then_some(p.rail_hover), p.rail_hover, ink, 8.0))
             .on_press(Message::Go(path.into()));
         match tip {
@@ -323,7 +339,7 @@ fn bar(app: &App) -> El<'_> {
             .into(),
     );
     // Without the name in front, the words of the first button are on the line.
-    let first = if roomy { EDGE } else { EDGE - OUT };
+    let first = if roomy { EDGE } else { EDGE - inside_of(wordy) };
     let (left, right) = if words::english() { (first, EDGE) } else { (EDGE, first) };
     container(flow(parts).spacing(2))
         .padding(Padding::ZERO.left(left).right(right))
@@ -399,7 +415,13 @@ fn hero(app: &App) -> El<'_> {
             .style(press(None, p.rail_hover, p.rail_ink, 8.0))
             .on_press(Message::Previous)
     });
-    // The button's ground is what is seen, so that is what ends on the line.
+    // The button's ground is what is seen, so that is what ends on the line; the name
+    // keeps 8 around itself, so its side steps out by that much.
+    let (left, right) = if words::english() {
+        (EDGE - 8.0, EDGE)
+    } else {
+        (EDGE, EDGE - 8.0)
+    };
     container(
         flow(vec![
             column![
@@ -417,7 +439,7 @@ fn hero(app: &App) -> El<'_> {
         ])
         .spacing(12),
     )
-    .padding(Padding::ZERO.left(EDGE - 8.0).right(EDGE - 8.0))
+    .padding(Padding::ZERO.left(left).right(right))
     .center_y(HERO)
     .into()
 }
@@ -544,31 +566,42 @@ fn donut<'a>(p: P, print: Option<&Print>, side: f32) -> El<'a> {
         .chunk_by(|a, b| a == b)
         .map(|run| (p.kinds[run[0]], run.len() as f32 / papers.len() as f32))
         .collect();
-    Donut {
-        slices,
-        track: p.track,
-    }
-    .view(side)
+    Donut { slices, track: p.track }.view(side)
 }
 
 /// An age, what of the folder was last changed then, and its ember.
 fn foot(app: &App, age: usize) -> El<'_> {
     let p = app.p;
-    let (files, size) = app.sum(|a| a == age, app.kind);
+    let (files, size_of) = app.sum(|a| a == age, app.kind);
     let on = app.picked != 0 && app.has(age);
     let ink = match (files, app.has(age)) {
         (0, _) | (_, false) => p.rail_dim,
         _ => p.rail_ink,
     };
-    let size = if files == 0 { "-".into() } else { words::size(size) };
+    let size = if files == 0 { "-".into() } else { words::size(size_of) };
     let name = if on { WIRE } else { mix(p.rail_dim, p.rail_ink, 0.45) };
     let heat = if files == 0 {
         p.track
     } else {
         warmth(age).scale_alpha(if app.has(age) { 1.0 } else { 0.3 })
     };
+    // A thread of embers, as long as this age is beside the heaviest one.
+    let most = (0..AGES).map(|a| app.sum(|x| x == a, app.kind).1).max().unwrap_or(0);
+    let line = |heat| container(space().width(Fill).height(2)).style(rounded(heat, 1.0));
+    let thread: El = if files == 0 {
+        container(line(heat)).center_y(8).into()
+    } else {
+        let part = (size_of * 1000 / most.max(1)).clamp(60, 999) as u16;
+        flow(vec![
+            line(heat).width(FillPortion(part)).into(),
+            dot(heat, 7.0),
+            space().width(FillPortion(1000 - part)).into(),
+        ])
+        .height(8)
+        .into()
+    };
     let words = column![
-        container(space().width(Fill).height(3)).style(rounded(heat, 1.5)),
+        thread,
         label(age_name(age), 12.5, name),
         label(size, 13.5, ink).font(BOLD)
     ]
@@ -755,7 +788,11 @@ fn list(app: &App) -> El<'_> {
     let mut head = vec![
         tab('\u{e530}', t("الأثقل", "Heaviest").into(), Tab::Files),
         tab('\u{e09e}', with(t("يمكن مكررة", "Possible copies"), twins), Tab::Twins),
-        tab('\u{e33f}', with(t("المجلدات", "Folders"), app.folders.len() as u64), Tab::Folders),
+        tab(
+            '\u{e33f}',
+            with(t("المجلدات", "Folders"), app.folders.len() as u64),
+            Tab::Folders,
+        ),
         gap(),
     ];
     head.push(
@@ -765,14 +802,9 @@ fn list(app: &App) -> El<'_> {
             .on_press(Message::List(false))
             .into(),
     );
-    // The ground of what is chosen can be seen, so that is what ends on the line.
-    let (left, right) = if words::english() {
-        (0.0, STRIP + OUT)
-    } else {
-        (OUT, STRIP)
-    };
+    // The tabs and the ✕ start and end where the rows under them do.
     let mut out = column![container(flow(head).spacing(4))
-        .padding(Padding::ZERO.left(left).right(right))
+        .padding(Padding::ZERO.right(STRIP))
         .center_y(TABS)]
     .width(Fill);
     if let Some(why) = &app.notice {
@@ -863,7 +895,7 @@ fn file(app: &App, line: Line) -> El<'_> {
     let color = p.kinds[file.kind as usize];
     let tile = container(icon(sign(file.kind as usize), 19.0, p.on_accent))
         .center(38)
-    .style(rounded(color, 9.0));
+        .style(rounded(color, 9.0));
     let room = room(app);
 
     let mut first = vec![label(named(&file.name, room), 14.5, p.ink).into()];
@@ -884,7 +916,12 @@ fn file(app: &App, line: Line) -> El<'_> {
             cell(flow(first).spacing(8), Fill),
             cell(
                 flow(vec![
-                    label(words::short(&place(app, file), room.saturating_sub(10).max(22)), 12.5, p.ink2).into(),
+                    label(
+                        words::short(&place(app, file), room.saturating_sub(10).max(22)),
+                        12.5,
+                        p.ink2
+                    )
+                    .into(),
                     dot(warmth(age), 6.0),
                     label(words::ago(deep::now(), file.modified), 12.5, p.ink2).into(),
                 ])

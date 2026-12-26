@@ -36,7 +36,7 @@ Before opening the Windows file, you can [verify its SHA-256 checksum](https://r
 
 ## One click opens the folder
 
-Each kind of file gets petals in proportion to its share of the files in the folder. Each ray around them is a file: the longer the ray, the larger the file.
+A halo of embers opens around the number of files. Each kind of file has its own colour, and an arc as long as its share of the files. Move the pointer around the halo to see each file in the middle.
 
 <table>
   <tr>
@@ -48,9 +48,9 @@ Each kind of file gets petals in proportion to its share of the files in the fol
 
 ## Where did your space go?
 
-The program window shows the space a folder takes as coals, heaped by the date the files were last changed. Glowing coals are recently changed files; ash is files that have not been changed for a long time. Click any heap to see its files.
+The program window shows a folder as a ring of embers: every kind of file has an arc as long as the space it takes, with the number of files in the middle. Click an arc to see its largest files, or pick an age under the ring to see what has not changed for a long time. Along the top there is an icon for every place and drive, a ring that shows how full each drive is, and buttons to go back and forward.
 
-![The RE Arrange window](site/pics/window-en-2.webp)
+![The RE Arrange window](site/pics/window-en-0.webp)
 
 ## Three marks that deserve a look
 

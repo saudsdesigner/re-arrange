@@ -39,7 +39,7 @@ const ROW: f32 = 56.0;
 /// Rows a list has at most: past this the files are too light to matter.
 const MOST: usize = 400;
 /// The embers rest after this long without a touch, so an idle window costs nothing.
-const REST: Duration = Duration::from_secs(10);
+const REST: Duration = Duration::from_secs(6);
 /// Files the ring shows as beads once their kind is chosen.
 const BEADS: usize = 8;
 /// Counted folders that are remembered, and the files they may hold together.

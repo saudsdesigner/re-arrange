@@ -1,6 +1,7 @@
 #[cfg(windows)]
 pub mod brain;
 pub mod draw;
+mod embers;
 #[cfg(windows)]
 pub mod eyes;
 #[cfg(windows)]

@@ -9,7 +9,7 @@ use iced::{
     advanced::{graphics::text::Paragraph, text as core, text::Paragraph as _},
     alignment, mouse,
     widget::{
-        canvas::{self, Action, Event, Frame, Geometry, Path, Stroke},
+        canvas::{self, path::Builder, Action, Event, Frame, Geometry, Path, Stroke},
         text,
     },
     Color, Element, Point, Rectangle, Renderer, Size, Theme,
@@ -32,6 +32,8 @@ const GAP: f32 = 0.07;
 const LEAST: f32 = 0.085;
 /// How long the embers take to find their places after a change.
 const SETTLE: f32 = 1.1;
+/// How far from the middle an ember can be, in radii of the ring.
+const REACH: f32 = 1.4;
 /// The colour of those left alone for over a year.
 const ASH: Color = hex(0xb9a7b0);
 /// How wide a line of words comes out.
@@ -414,11 +416,24 @@ impl Layout {
         }
     }
 
+    /// A shape that moves with the embers. Each claims the same box, so that
+    /// the renderer repaints the ring once, and not once for every few shapes.
+    fn shape(&self, draw: impl FnOnce(&mut Builder)) -> Path {
+        Path::new(|path| {
+            for corner in [-REACH, REACH] {
+                let at = Point::new(
+                    self.centre.x + corner * self.radius,
+                    self.centre.y + corner * self.radius,
+                );
+                path.move_to(at);
+                path.line_to(at);
+            }
+            draw(path);
+        })
+    }
+
     fn at(&self, turn: f32, wide: f32, tall: f32) -> Point {
-        Point::new(
-            self.centre.x + turn.cos() * wide,
-            self.centre.y + turn.sin() * tall,
-        )
+        Point::new(self.centre.x + turn.cos() * wide, self.centre.y + turn.sin() * tall)
     }
 
     /// The names of the kinds, moved apart where their arcs are short and close.
@@ -589,7 +604,7 @@ impl<'a> Ring<'a> {
                 if lot.is_empty() {
                     continue;
                 }
-                let shape = Path::new(|path| {
+                let shape = layout.shape(|path| {
                     for (at, wide) in lot {
                         path.circle(*at, *wide);
                     }
@@ -609,15 +624,43 @@ impl<'a> Ring<'a> {
             if let Some(bead) = scene.beads.get(i) {
                 let color = scene.chosen.map_or(p.accent, |kind| p.kinds[kind]);
                 let room = (r / 8.0) as usize;
-                self.write(frame, words::short(&bead.name, room.max(14)), down(-0.12), small(0.11, 14.0), p.ink, true);
-                self.write(frame, words::size(bead.size), down(0.09), small(0.16, 18.0), color, true);
-                self.write(frame, words::short(&bead.place, room.max(20)), down(0.3), small(0.072, 12.0), p.ink2, false);
+                self.write(
+                    frame,
+                    words::short(&bead.name, room.max(14)),
+                    down(-0.12),
+                    small(0.11, 14.0),
+                    p.ink,
+                    true,
+                );
+                self.write(
+                    frame,
+                    words::size(bead.size),
+                    down(0.09),
+                    small(0.16, 18.0),
+                    color,
+                    true,
+                );
+                self.write(
+                    frame,
+                    words::short(&bead.place, room.max(20)),
+                    down(0.3),
+                    small(0.072, 12.0),
+                    p.ink2,
+                    false,
+                );
                 return;
             }
         }
         let told = scene.told(halo.over);
         let count = halo.count.round() as u64;
-        self.write(frame, words::number(count), down(-0.07), small(0.46, 32.0), p.rail_ink, true);
+        self.write(
+            frame,
+            words::number(count),
+            down(-0.07),
+            small(0.46, 32.0),
+            p.rail_ink,
+            true,
+        );
         let (what, color) = match told {
             Some(arc) => (words::kind(KINDS[arc.kind]), p.kinds[arc.kind]),
             None => (words::noun_files(halo.goal()), p.ink2),
@@ -644,7 +687,14 @@ impl<'a> Ring<'a> {
                 true,
             );
             let detail = format!("{} · {}", words::number(arc.files), words::size(arc.size));
-            self.write(frame, detail, Point::new(at.x, at.y + 10.0), 12.0, p.ink2.scale_alpha(faint), false);
+            self.write(
+                frame,
+                detail,
+                Point::new(at.x, at.y + 10.0),
+                12.0,
+                p.ink2.scale_alpha(faint),
+                false,
+            );
         }
     }
 
@@ -657,16 +707,35 @@ impl<'a> Ring<'a> {
             let (turn, at) = layout.bead(i, scene.beads.len());
             let size = layout.bead_size(scene, i) * if on { 1.2 } else { 1.0 };
             for (grow, light) in [(2.3, 0.07), (1.7, 0.12), (1.3, 0.2)] {
-                frame.fill(&Path::circle(at, size * grow), color.scale_alpha(light));
+                let glow = layout.shape(|path| path.circle(at, size * grow));
+                frame.fill(&glow, color.scale_alpha(light));
             }
-            frame.fill(&Path::circle(at, size), if on { p.rail_ink } else { color });
+            frame.fill(
+                &layout.shape(|path| path.circle(at, size)),
+                if on { p.rail_ink } else { color },
+            );
             let shine = Point::new(at.x - size * 0.3, at.y - size * 0.3);
-            frame.fill(&Path::circle(shine, size * 0.26), Color::WHITE.scale_alpha(0.4));
+            let glint = layout.shape(|path| path.circle(shine, size * 0.26));
+            frame.fill(&glint, Color::WHITE.scale_alpha(0.4));
             let out = layout.radius * 1.4;
             let place = layout.at(turn, out * 1.12, out);
             let ink = if on { p.rail_ink } else { p.ink };
-            self.write(frame, words::short(&bead.name, 18), Point::new(place.x, place.y - 8.0), 13.0, ink, true);
-            self.write(frame, words::size(bead.size), Point::new(place.x, place.y + 10.0), 11.5, p.ink2, false);
+            self.write(
+                frame,
+                words::short(&bead.name, 18),
+                Point::new(place.x, place.y - 8.0),
+                13.0,
+                ink,
+                true,
+            );
+            self.write(
+                frame,
+                words::size(bead.size),
+                Point::new(place.x, place.y + 10.0),
+                11.5,
+                p.ink2,
+                false,
+            );
         }
     }
 }
@@ -733,7 +802,10 @@ impl canvas::Program<Message> for Ring<'_> {
 
     fn mouse_interaction(&self, _: &Option<Spot>, bounds: Rectangle, cursor: mouse::Cursor) -> mouse::Interaction {
         let layout = Layout::new(bounds.width, bounds.height);
-        match cursor.position_in(bounds).and_then(|at| layout.under(&self.halo.scene, at)) {
+        match cursor
+            .position_in(bounds)
+            .and_then(|at| layout.under(&self.halo.scene, at))
+        {
             Some(_) => mouse::Interaction::Pointer,
             None => mouse::Interaction::None,
         }

@@ -167,6 +167,7 @@ mod real {
             ivory: ink(p.on_front),
             enamel: ink(style::ENAMEL),
             gems: style::GEMS.map(ink),
+            embers: style::DARK.kinds.map(ink),
         }
     }
 

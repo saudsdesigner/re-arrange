@@ -2,12 +2,13 @@
 //! movement in between. Knows nothing about windows or graphics libraries.
 //!
 //! A ring stays quiet until the pointer comes near. Clicked, the same ring
-//! grows into a dial: one mark around it for every file, and moving around it
-//! shows each of them in the middle.
+//! grows into a halo of embers, and moving around it shows each file in the
+//! middle.
 
 use crate::{
     brain::{Brain, Fact, Inside, Item, Pick, Sign, SIGNS},
     draw::{rect, Face, Ink, Look, Op, Rect, Side, Spring},
+    embers,
     eyes::View,
     peek::{extension, Album, Peek, Wish, LINES},
     words::{self, t},
@@ -27,28 +28,74 @@ pub trait Measure {
     fn width(&mut self, text: &str, size: f32, face: Face) -> f32;
 }
 
-const WIDE: f32 = 348.0;
+const WIDE: f32 = 312.0;
+/// The two lines every block of the panel starts and ends on.
 const PAD: f32 = 18.0;
-const LINE: f32 = 36.0;
+/// Between one block and the next.
+const GAP: f32 = 8.0;
+const LINE: f32 = 34.0;
+/// How many of the heaviest files are shown before all of them are asked for.
+const PEEKED: usize = 3;
+/// The button below the rows that shows all of them, with the room around it.
+const MORE: f32 = 32.0 + PAD + 4.0;
 
 /// The ring next to a name: how far it reaches, and how thick it lies.
 const SMALL: f32 = 8.0;
 const BAND: f32 = 3.4;
-/// The dial, from its middle outwards: the enamel disc, the ring of kinds, the
-/// petals that stand on it, and a ray for every file.
-const HUB: f32 = 190.0;
-const DISC: f32 = 82.0;
-const RING: f32 = 88.5;
-const FOOT: f32 = 91.5;
-const PETAL: f32 = 21.0;
-const RAY: f32 = 117.0;
-const REACH: f32 = 146.0;
-/// How much wider the disc opens for a file. The petals fold by as much, so the
-/// circle they reach stays where it is and nothing slips away from the pointer.
-const WIDER: f32 = 15.0;
-/// Petals all the way round.
-const CROWN: f32 = 28.0;
-const PIECE: f32 = TAU / CROWN * 0.8;
+/// The dial, from its middle outwards: the disc where a file is shown, and the
+/// halo of embers around it.
+const HUB: f32 = 139.0;
+const DISC: f32 = 53.0;
+/// Where the middle of the halo lies, and how far its embers scatter.
+const RING: f32 = 68.0;
+const SPREAD: f32 = 6.5;
+const REACH: f32 = 86.0;
+/// How much wider the disc opens for a file. The embers draw closer together,
+/// so nothing slips away from the pointer.
+const WIDER: f32 = 9.0;
+/// The embers on this ring, beside those of the large one in the window.
+const GRAIN: f32 = 0.74;
+/// Seconds the ring takes to catch light, once around.
+const IGNITE: f32 = 0.7;
+/// What a disguised program burns in, what newcomers throw, and what has not
+/// been read yet.
+const RED: Ink = Ink {
+    r: 1.0,
+    g: 0.23,
+    b: 0.19,
+    a: 1.0,
+};
+const SPARK: Ink = Ink {
+    r: 1.0,
+    g: 0.94,
+    b: 0.80,
+    a: 1.0,
+};
+const ASH: Ink = Ink {
+    r: 0.46,
+    g: 0.34,
+    b: 0.38,
+    a: 1.0,
+};
+/// The panel, lit from above.
+const HIGH: Ink = Ink {
+    r: 0.133,
+    g: 0.067,
+    b: 0.106,
+    a: 1.0,
+};
+const LOW: Ink = Ink {
+    r: 0.063,
+    g: 0.031,
+    b: 0.051,
+    a: 1.0,
+};
+/// The shortest a kind's arc gets on the dial, so that it can be pointed at.
+const PIECE: f32 = TAU / 28.0 * 0.8;
+/// Seconds the embers drift on after the last thing that happened.
+const DRIFT: f32 = 8.0;
+/// How often they are drawn while nothing else moves.
+pub const SLOW: Duration = Duration::from_millis(40);
 /// The darkest an enamel gets.
 pub const NIGHT: Ink = Ink {
     r: 0.060,
@@ -56,17 +103,19 @@ pub const NIGHT: Ink = Ink {
     b: 0.046,
     a: 1.0,
 };
-/// The cards of the kinds, and the endings of the chosen one below them.
-const GAP: f32 = 7.0;
-const CHIP: f32 = 26.0;
-/// The strips above the cards: what is new, what poses, what is far away.
-const STRIP: f32 = 40.0;
-/// More files than this share marks.
-const MARKS: usize = 144;
+/// A kind and how many there are of it, and the endings of the chosen one below.
+const CELL: f32 = 24.0;
+const CHIP: f32 = 24.0;
+/// What is new, what poses, what is far away.
+const STRIP: f32 = 28.0;
 
 /// The pointer rests this long on a folder before its kinds are named, so
 /// merely passing over the list stays quiet.
 const TELL: f32 = 0.45;
+
+/// Names up to this long put their rings in one column, a little past the longest
+/// of them. A longer name keeps its ring to itself and drags nobody else along.
+const COLUMN: f32 = 260.0;
 
 type Shares = [Spring; 9];
 
@@ -119,11 +168,11 @@ struct Panel {
     /// +1 when going deeper, -1 when coming back, 0 when another folder was clicked.
     turn: f32,
     age: f32,
-    /// Seconds since the rays began to come out, and since the petals did.
-    bloom: f32,
+    /// Seconds since the embers began to come out.
     flower: f32,
-    /// Where the light falls on the enamel from: it follows the pointer.
-    light: Spring,
+    /// The embers' own time, and how long they still drift on.
+    drift: f32,
+    stir: f32,
     /// The first row whose picture was asked for.
     asked: usize,
     shares: Shares,
@@ -143,8 +192,6 @@ struct Panel {
     chips: Spring,
     /// The rows come in again whenever they are others.
     deal: Spring,
-    /// The marks from before, on their way out.
-    leaving: Option<(Arc<Inside>, Spring)>,
     scroll: Spring,
     over: Option<Spot>,
     glow: Spring,
@@ -167,6 +214,13 @@ struct Panel {
     drag: Option<f32>,
     /// Part of a notch, from a touchpad.
     notch: f32,
+    /// All of the rows, or only the heaviest few.
+    all: bool,
+    /// Those few, as places in the list.
+    peeked: Vec<usize>,
+    /// The kinds that have newcomers, once they were looked for.
+    newcomers: Option<[bool; 9]>,
+    hunting: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,6 +237,8 @@ pub enum Spot {
     Find(usize),
     /// The bar beside the rows.
     Bar,
+    /// All of the files, or only the heaviest again.
+    All,
     Dial,
     Elsewhere,
 }
@@ -206,6 +262,7 @@ struct Plan {
     cards: Vec<(KindCount, Rect)>,
     chips: Rect,
     items: Rect,
+    more: Option<Rect>,
 }
 
 /// Where the dial is right now, and how large compared to its final size.
@@ -222,7 +279,10 @@ struct Dial {
 }
 
 pub struct Scene {
+    /// The colours of the file manager, for what lies next to its names.
     pub look: Look,
+    /// The panel is always dark, as the window of the program is.
+    pub night: Look,
     pub scale: f32,
     /// Where the panel may go: the screen without the taskbar.
     pub room: Rect,
@@ -231,6 +291,9 @@ pub struct Scene {
     album: Arc<Album>,
     view: Option<View>,
     badges: Vec<Badge>,
+    /// Where the column of rings stands, from the left of a row, before scaling.
+    /// It only moves outwards while a folder is shown, so scrolling never shakes it.
+    column: f32,
     panel: Option<Panel>,
     /// The folder that is selected, also while it is scrolled out of sight.
     selected: Option<PathBuf>,
@@ -240,6 +303,7 @@ pub struct Scene {
     veil: Spring,
     speed: f32,
     pointer: Option<(f32, f32)>,
+    embers: Vec<embers::Ember>,
     clock: f32,
     still: bool,
     pub calm: bool,
@@ -251,13 +315,12 @@ const BEGIN: Spring = Spring {
     to: 1.0,
 };
 const REST: Shares = [Spring::at(0.0); 9];
-/// From the upper left.
-const LIGHT: f32 = -0.7;
 
 impl Scene {
     pub fn new(brain: Arc<Brain>, album: Arc<Album>, look: Look) -> Self {
         Scene {
             look,
+            night: look,
             scale: 1.0,
             room: Rect::default(),
             window: Rect::default(),
@@ -265,12 +328,14 @@ impl Scene {
             album,
             view: None,
             badges: Vec::new(),
+            column: 0.0,
             panel: None,
             selected: None,
             tapped: None,
             veil: Spring::at(1.0),
             speed: 0.0,
             pointer: None,
+            embers: embers::sown(),
             clock: 0.0,
             still: true,
             calm: false,
@@ -296,6 +361,7 @@ impl Scene {
             .is_some_and(|v| v.path == view.path && v.window == view.window);
         let mut moved = 0.0f32;
         if !same {
+            self.column = 0.0;
             // Whatever came while a folder was open has been seen as well.
             if let Some(old) = &self.view {
                 self.brain.visited(&old.path);
@@ -309,10 +375,26 @@ impl Scene {
         for badge in &mut self.badges {
             badge.gone |= !view.rows.iter().any(|r| r.path == badge.path);
         }
-        for (i, row) in view.rows.iter().enumerate() {
-            let (from, size) = view.host.names();
-            let at = place(row.at, from * s, measure.width(&row.name, size * s, Face::System), s);
+        let (from, size) = view.host.names();
+        let wide: Vec<f32> = view
+            .rows
+            .iter()
+            .map(|row| measure.width(&row.name, size * s, Face::System))
+            .collect();
+        for (row, &w) in view.rows.iter().zip(&wide) {
+            if row.at.h <= 42.0 * s && w <= COLUMN * s {
+                self.column = self.column.max(from + w / s);
+            }
+        }
+        for (i, (row, &w)) in view.rows.iter().zip(&wide).enumerate() {
             let tile = row.at.h > 42.0 * s;
+            // A name longer than the column allows ends where it ends.
+            let end = if w <= COLUMN * s {
+                self.column * s
+            } else {
+                (from * s + w).max(self.column * s)
+            };
+            let at = place(row.at, from * s, end - from * s, s);
             match self.badges.iter_mut().find(|b| b.path == row.path && (same || !b.gone)) {
                 Some(badge) => {
                     moved = moved.max((badge.row.y - row.at.y).abs());
@@ -422,6 +504,18 @@ impl Scene {
     fn gather(&mut self, again: bool) {
         let Some(panel) = &mut self.panel else { return };
         let Some(folder) = panel.trail.last() else { return };
+        // Where the newcomers stand on the halo. Looked for once, while nothing else is.
+        let news = panel.newcomers.is_none()
+            && panel.pick.is_none()
+            && self.brain.fact(folder).is_some_and(|f| f.sign(Sign::New) > 0);
+        if news {
+            if let Some(new) = self.brain.only(folder, Pick::Sign(Sign::New), !panel.hunting) {
+                let mut kinds = [false; 9];
+                new.items.iter().for_each(|i| kinds[i.kind as usize] = true);
+                panel.newcomers = Some(kinds);
+            }
+            panel.hunting = true;
+        }
         let source = match panel.pick {
             Some(pick) => self.brain.only(folder, pick, again),
             None => self.brain.inside(folder, again),
@@ -439,6 +533,10 @@ impl Scene {
             None => source.clone(),
         };
         let items = inside.items.len();
+        let mut heaviest: Vec<usize> = (0..items).collect();
+        heaviest.sort_by_key(|&i| (inside.items[i].folder, std::cmp::Reverse(inside.items[i].size)));
+        heaviest.truncate(PEEKED);
+        panel.peeked = heaviest;
         (panel.source, panel.inside) = (Some(source), Some(inside));
         if panel.focus.is_some_and(|f| f >= items) {
             panel.focus = None;
@@ -446,7 +544,7 @@ impl Scene {
         }
         panel.shots.retain(|shot| shot.item < items);
         if first && items > 0 {
-            (panel.bloom, panel.deal) = (0.0, BEGIN);
+            panel.deal = BEGIN;
             self.wish();
         }
     }
@@ -459,6 +557,8 @@ impl Scene {
         let sort = panel.pick != pick;
         (panel.pick, panel.ending) = (pick, ending);
         panel.clear();
+        // What was chosen is what is wanted: all of it, and the few again after.
+        panel.all = pick.is_some();
         self.gather(sort || pick.is_none());
         self.wish();
         self.still = false;
@@ -511,7 +611,7 @@ impl Scene {
         }
         let first = panel.asked;
         let shown = (self.plan(panel).items.h / (LINE * self.scale)).ceil() as usize + 1;
-        for i in first..first + shown {
+        for i in (first..first + shown).filter_map(|row| panel.item_at(row)) {
             ask(i, inside.items.get(i).is_some_and(|i| i.kind == Kind::Image));
         }
         let middle = panel.focus.unwrap_or(first);
@@ -537,6 +637,7 @@ impl Scene {
                 panel.trail = vec![path];
                 panel.from = from;
                 panel.change(0.0);
+                panel.all = false;
             }
             _ => {
                 self.panel = Some(Panel {
@@ -548,9 +649,9 @@ impl Scene {
                     fresh: BEGIN,
                     turn: 0.0,
                     age: 0.0,
-                    bloom: 0.0,
                     flower: 0.0,
-                    light: Spring::at(LIGHT),
+                    drift: 0.0,
+                    stir: DRIFT,
                     asked: 0,
                     // The very ring that was clicked, with its colours where they are.
                     shares: badge.map_or(REST, |b| b.shares),
@@ -564,7 +665,6 @@ impl Scene {
                     strips: [Spring::at(0.0); 3],
                     chips: Spring::at(0.0),
                     deal: BEGIN,
-                    leaving: None,
                     scroll: Spring::at(0.0),
                     over: None,
                     glow: Spring::at(0.0),
@@ -579,6 +679,10 @@ impl Scene {
                     pinned: None,
                     drag: None,
                     notch: 0.0,
+                    all: false,
+                    peeked: Vec::new(),
+                    newcomers: None,
+                    hunting: false,
                 });
             }
         }
@@ -611,7 +715,7 @@ impl Scene {
     }
 
     fn tallest(&self) -> f32 {
-        800.0f32.min(self.room.h / self.scale - 20.0)
+        620.0f32.min(self.room.h / self.scale - 20.0)
     }
 
     pub fn close(&mut self) {
@@ -635,6 +739,8 @@ impl Scene {
             None => drop(panel.trail.pop()),
         }
         panel.change(turn);
+        // Whoever walks through folders is reading them all.
+        panel.all = true;
         self.brain.stop_sorting();
         self.gather(true);
         self.ask();
@@ -681,13 +787,11 @@ impl Scene {
             (Some(Spot::Dial), Some(p)) => self.turned(p),
             _ => self.panel.as_ref().and_then(|p| p.pinned),
         };
-        let middle = self.panel.as_ref().map(|p| self.dial(p));
         let Some(panel) = &mut self.panel else {
             return;
         };
-        if let Some(((x, y), dial)) = inner.zip(middle) {
-            let angle = (x - dial.x).atan2(dial.y - y);
-            panel.light.to = angle + ((panel.light.x - angle) / TAU).round() * TAU;
+        if inner.is_some() {
+            panel.stir = DRIFT;
             self.still = false;
         }
         if panel.over != over {
@@ -711,7 +815,7 @@ impl Scene {
             self.panel.as_mut()?.held = None;
         }
         // Too near the middle to say which way it points.
-        if many == 0 || (dx.hypot(dy) < 46.0 * self.scale) {
+        if many == 0 || (dx.hypot(dy) < 28.0 * self.scale) {
             return now;
         }
         let angle = dx.atan2(-dy).rem_euclid(TAU);
@@ -727,6 +831,7 @@ impl Scene {
         let many = panel.inside.as_ref().map_or(0, |i| i.items.len());
         let first = panel.focus.is_none();
         panel.focus = to;
+        let mut listed = false;
         if let Some(i) = to {
             let angle = i as f32 / many.max(1) as f32 * TAU;
             // The short way round.
@@ -735,15 +840,19 @@ impl Scene {
             if first && panel.lens.x < 0.1 {
                 panel.needle = Spring::at(angle);
             }
-            let y = i as f32 * LINE;
-            if panel.glow.to == 0.0 && panel.glow.x < 0.1 {
-                panel.glow_at = Spring::at(y);
-            }
-            panel.glow_at.to = y;
-            if dial && list > LINE {
-                let most = (many as f32 * LINE - list).max(0.0);
-                if y < panel.scroll.to || y + LINE > panel.scroll.to + list {
-                    panel.scroll.to = (y - (list - LINE) / 2.0).clamp(0.0, most);
+            // Its row, when it is one of those in the list.
+            if let Some(row) = panel.row_of(i) {
+                listed = true;
+                let y = row as f32 * LINE;
+                if panel.glow.to == 0.0 && panel.glow.x < 0.1 {
+                    panel.glow_at = Spring::at(y);
+                }
+                panel.glow_at.to = y;
+                if dial && list > LINE {
+                    let most = (panel.rows() as f32 * LINE - list).max(0.0);
+                    if y < panel.scroll.to || y + LINE > panel.scroll.to + list {
+                        panel.scroll.to = (y - (list - LINE) / 2.0).clamp(0.0, most);
+                    }
                 }
             }
             panel.shots.retain(|s| s.item != i);
@@ -761,8 +870,8 @@ impl Scene {
                 clear: if ready { Spring::at(1.0) } else { BEGIN },
             });
         }
-        let on = if to.is_some() { 1.0 } else { 0.0 };
-        (panel.lens.to, panel.glow.to) = (on, on);
+        panel.lens.to = if to.is_some() { 1.0 } else { 0.0 };
+        panel.glow.to = if listed { 1.0 } else { 0.0 };
         self.wish();
         self.still = false;
     }
@@ -788,15 +897,17 @@ impl Scene {
         if let Some((i, _)) = self.endings(panel, &plan).iter().find(|(_, at)| at.has(x, y)) {
             return Spot::Ending(*i);
         }
+        if plan.more.is_some_and(|at| at.has(x, y)) {
+            return Spot::All;
+        }
         if let Some(bar) = self.bar(panel, &plan) {
             if bar.grow(5.0 * s).has(x, y) || (plan.items.has(x, y) && (x - bar.cx()).abs() < 8.0 * s) {
                 return Spot::Bar;
             }
         }
         if plan.items.has(x, y) {
-            let i = ((y - plan.items.y) / s + panel.scroll.x) / LINE;
-            if i >= 0.0 && (i as usize) < panel.inside.as_ref().map_or(0, |l| l.items.len()) {
-                let i = i as usize;
+            let row = ((y - plan.items.y) / s + panel.scroll.x) / LINE;
+            if let Some(i) = panel.item_at(row as usize).filter(|_| row >= 0.0) {
                 if let Some((go, find)) = self.buttons(panel, &plan, i) {
                     if go.has(x, y) {
                         return Spot::Go(i);
@@ -812,7 +923,7 @@ impl Scene {
             return Spot::Kind(kind);
         }
         let dial = self.dial(panel);
-        if (x - dial.x).hypot(y - dial.y) <= REACH * s {
+        if (x - dial.x).hypot(y - dial.y) <= (REACH + 6.0) * s {
             return Spot::Dial;
         }
         Spot::Elsewhere
@@ -843,14 +954,14 @@ impl Scene {
 
     /// How far the rows can be scrolled.
     fn most(&self, panel: &Panel) -> f32 {
-        let many = panel.inside.as_ref().map_or(0, |l| l.items.len());
+        let many = panel.rows();
         (many as f32 * LINE - self.plan(panel).items.h / self.scale).max(0.0)
     }
 
     /// The bar beside the rows, when there is more than fits.
     fn bar(&self, panel: &Panel, plan: &Plan) -> Option<Rect> {
         let s = self.scale;
-        let full = panel.inside.as_ref()?.items.len() as f32 * LINE * s;
+        let full = panel.rows() as f32 * LINE * s;
         if full <= plan.items.h + 1.0 {
             return None;
         }
@@ -894,8 +1005,9 @@ impl Scene {
         if panel.focus != Some(i) || panel.inside.as_ref()?.items.get(i)?.folder {
             return None;
         }
-        let y = plan.items.y + (i as f32 * LINE - panel.scroll.x) * s;
-        let (w, h) = (30.0 * s, 24.0 * s);
+        let row = panel.row_of(i)?;
+        let y = plan.items.y + (row as f32 * LINE - panel.scroll.x) * s;
+        let (w, h) = (26.0 * s, 22.0 * s);
         let at = |n: f32| {
             let x = plan.items.right() - 10.0 * s - n * w - (n - 1.0) * 4.0 * s;
             self.flip(panel, rect(x, y + (LINE * s - h) / 2.0, w, h))
@@ -956,6 +1068,16 @@ impl Scene {
                     None => Deed::None,
                 };
             }
+            Spot::All => {
+                if let Some(panel) = &mut self.panel {
+                    panel.all = !panel.all;
+                    (panel.scroll, panel.deal) = (Spring::at(0.0), BEGIN);
+                    panel.glow.to = 0.0;
+                    self.wish();
+                    self.still = false;
+                }
+                None
+            }
             Spot::Item(i) => Some(i),
             Spot::Dial => self.panel.as_ref().and_then(|p| p.focus),
             Spot::Elsewhere => None,
@@ -986,7 +1108,7 @@ impl Scene {
         let dial = self.dial(panel);
         let (dx, dy) = (x - dial.x, y - dial.y);
         let r = dx.hypot(dy) / self.scale;
-        if r < DISC + WIDER * dial.see + 1.5 || r > FOOT + PETAL + 2.0 {
+        if r < DISC + WIDER * dial.see + 1.5 || r > RING + SPREAD + 4.5 {
             return None;
         }
         let angle = dx.atan2(-dy).rem_euclid(TAU);
@@ -1045,6 +1167,12 @@ impl Scene {
         self.badges.is_empty() && self.panel.is_none()
     }
 
+    /// Everything has arrived and only the embers still drift, which a few
+    /// frames a second are enough for.
+    pub fn drifting(&self) -> bool {
+        !self.calm && self.still && self.panel.as_ref().is_some_and(|p| !p.closing && p.stir > 0.0)
+    }
+
     pub fn tick(&mut self, dt: f32) {
         // Without animations everything simply arrives.
         let dt = if self.calm { 1.0 } else { dt.min(0.05) };
@@ -1091,7 +1219,13 @@ impl Scene {
             moving = true;
         }
         if let Some(mut panel) = self.panel.take() {
-            moving |= self.tick_panel(&mut panel, dt, counting);
+            let busy = self.tick_panel(&mut panel, dt, counting);
+            moving |= busy;
+            panel.stir = if busy { DRIFT } else { (panel.stir - dt).max(0.0) };
+            // They slow down before they stop.
+            if !self.calm {
+                panel.drift += dt * (panel.stir / 2.0).min(1.0);
+            }
             // Other rows have come into sight.
             let first = (panel.scroll.to / LINE).max(0.0) as usize;
             let other = panel.asked != first && !panel.closing;
@@ -1115,7 +1249,6 @@ impl Scene {
         panel.glow_at.step(dt, 34.0, 0.9);
         panel.needle.step(dt, 30.0, 0.82);
         panel.lens.step(dt, 15.0, 0.86);
-        panel.light.step(dt, 7.0, 1.0);
         let hint = match panel.over {
             Some(Spot::Kind(kind)) => Some(kind),
             _ => None,
@@ -1139,13 +1272,6 @@ impl Scene {
         let plan = self.plan(panel);
         let last = self.endings(panel, &plan).last().map(|(_, at)| at.bottom());
         panel.chips.to = last.map_or(0.0, |bottom| (bottom - plan.chips.y) / s + 6.0);
-        if let Some((_, fade)) = &mut panel.leaving {
-            fade.step(dt, 19.0, 1.0);
-            moving = true;
-            if fade.x < 0.02 {
-                panel.leaving = None;
-            }
-        }
         moving |= [
             panel.chips,
             panel.deal,
@@ -1156,14 +1282,18 @@ impl Scene {
             panel.glow_at,
             panel.needle,
             panel.lens,
-            panel.light,
         ]
         .iter()
         .any(Spring::moving);
 
         if panel.flower < BLOOM {
-            // The petals wait for the ring to have grown.
-            if panel.open.x > 0.45 {
+            // The embers wait for the ring to have grown.
+            let read = panel
+                .trail
+                .last()
+                .and_then(|f| self.brain.fact(f))
+                .is_some_and(|f| f.done);
+            if panel.open.x > 0.45 && read {
                 panel.flower += dt;
             }
             moving = true;
@@ -1172,22 +1302,14 @@ impl Scene {
             let plan = self.plan(panel);
             let first = panel.asked;
             // A picture that has just come is still fading in.
-            moving |= inside
-                .items
-                .iter()
-                .skip(first)
-                .take((plan.items.h / (LINE * s)).ceil() as usize + 1)
+            moving |= (first..first + (plan.items.h / (LINE * s)).ceil() as usize + 1)
+                .filter_map(|row| inside.items.get(panel.item_at(row)?))
                 .any(|i| self.album.picture(&i.path).is_some_and(|(_, age)| age < FADE));
             let above = (plan.items.y - panel.at.y) / s;
-            let rows = inside.items.len().max(1) as f32 * LINE + if inside.items.is_empty() { 12.0 } else { 0.0 };
-            panel.tall.to = (above + rows + 12.0).min(self.tallest());
-            if panel.bloom < BLOOM {
-                // The marks wait for the ring to have grown.
-                if panel.open.x > 0.45 {
-                    panel.bloom += dt;
-                }
-                moving = true;
-            }
+            let rows = panel.rows().max(1) as f32 * LINE + if inside.items.is_empty() { 12.0 } else { 0.0 };
+            let asks = inside.items.len() > PEEKED && panel.pick.is_none();
+            let more = if asks { MORE } else { PAD - 4.0 };
+            panel.tall.to = (above + rows + more).min(self.tallest());
             // Everything that was passed on the way is done with once the last one is there.
             let done = panel.shots.last().is_some_and(|s| s.show.x > 0.985);
             if done {
@@ -1221,8 +1343,8 @@ impl Scene {
         let fact = panel.trail.last().and_then(|f| self.brain.fact(f));
         let known = fact.as_ref().filter(|f| f.done);
         moving |= match panel.pick {
-            // Its piece of the ring opens until it is the whole ring.
-            Some(Pick::Kind(kind)) => share_to(&mut panel.shares, |i| if i == kind as usize { 1.0 } else { 0.0 }, dt),
+            // Its piece of the ring swells where it is, and the others fall back.
+            Some(Pick::Kind(_)) => share_out(&mut panel.shares, known, dt),
             // The ring shows the kinds of these files only.
             Some(Pick::Sign(_)) => match &panel.inside {
                 Some(inside) => {
@@ -1286,7 +1408,7 @@ impl Scene {
 
     // --------------------------------------------------------------- drawing
 
-    pub fn draw(&self, ops: &mut Vec<Op>, measure: &mut dyn Measure) {
+    pub fn draw(&mut self, ops: &mut Vec<Op>, measure: &mut dyn Measure) {
         ops.clear();
         let list = self.view.as_ref().map(|v| v.list);
         if let Some(list) = list.or(self.badges.first().map(|b| b.row.grow(400.0))) {
@@ -1296,7 +1418,9 @@ impl Scene {
             }
             ops.push(Op::Unclip);
         }
+        let day = std::mem::replace(&mut self.look, self.night);
         self.draw_panel(ops, measure);
+        self.look = day;
     }
 
     fn draw_badge(&self, badge: &Badge, ops: &mut Vec<Op>, measure: &mut dyn Measure) {
@@ -1490,7 +1614,7 @@ impl Scene {
             text,
             at: rect(ring.right() + 6.0 * s, badge.at.y, 200.0 * s, badge.at.h),
             size,
-            face: if lift > 0.5 && !empty { Face::Bold } else { Face::Plain },
+            face: if empty { Face::Plain } else { Face::Bold },
             ink: ink.fade(alpha),
             side: Side::Left,
         });
@@ -1560,7 +1684,7 @@ impl Scene {
             x: m(panel.from.cx(), panel.at.cx()),
             y: m(panel.from.cy(), panel.at.y + HUB * s),
             k,
-            ring: ring + WIDER * see * k,
+            ring: ring + 0.7 * WIDER * see * k,
             width: m(BAND * s, 3.0 * s).max(0.5),
             disc: (DISC + WIDER * see) * k,
             see,
@@ -1578,9 +1702,6 @@ impl Scene {
             }
         };
         let facts = self.facts(panel);
-        let empty = facts
-            .as_ref()
-            .is_some_and(|f| f.done && f.totals.files + f.totals.skipped == 0);
         let signs: Vec<_> = facts
             .iter()
             .flat_map(|f| SIGNS.map(|sign| (sign, f.sign(sign))))
@@ -1591,66 +1712,66 @@ impl Scene {
         kinds.sort_by_key(|k| std::cmp::Reverse(k.count));
         let x = p.x + PAD * s;
         let w = p.w - 2.0 * PAD * s;
-        let note = rect(x, p.y + (HUB + REACH + 4.0) * s, w, 42.0 * s);
-        // Two cards to a line. Of an odd number the largest kind takes a line for itself.
-        let (many, gap) = (kinds.len(), GAP * s);
-        let (top, half) = (note.bottom() + 12.0 * s, (w - gap) / 2.0);
-        // The rows below must stay in sight on a low screen too. The strips move together
-        // for them first, then the cards get lower. It is the screen that decides this, not
-        // the number of rows, so nothing jumps when another choice has fewer of them.
-        let room = p.y + self.tallest() * s - top - (8.0 + 2.6 * LINE) * s;
-        let line = |tall: f32| many.div_ceil(2) as f32 * (tall * s + gap);
-        let told = signs.len();
-        let packed = told > 1 && told as f32 * (STRIP * s + gap) + line(58.0) > room;
+        // Under the name: what the numbers say.
+        let lead = if panel.deep() { 34.0 * s } else { 0.0 };
+        let note = side(rect(x + lead, p.y + 35.0 * s, w - lead - 34.0 * s, 16.0 * s));
+        // The kinds, three to a line at most, and every line from edge to edge. A file under
+        // the pointer is named in their place.
+        let top = p.y + (HUB + REACH + 2.0) * s;
+        let lines = kinds.len().div_ceil(3);
+        // As high as a name and a line under it need, with the cells in the middle.
+        let block = lines as f32 * (CELL + 4.0) - 4.0;
+        let tall = (block + 2.0 * GAP).max(44.0);
+        let high = if lines > 0 { tall * s } else { 0.0 };
+        let region = rect(x, top, w, high);
+        let mut cards = Vec::with_capacity(kinds.len());
+        let mut left = kinds.into_iter();
+        for line in 0..lines {
+            let many = left.len().div_ceil(lines - line);
+            let wide = (w - (many - 1) as f32 * 6.0 * s) / many as f32;
+            for (i, kind) in left.by_ref().take(many).enumerate() {
+                let at = rect(
+                    x + i as f32 * (wide + 6.0 * s),
+                    top + ((tall - block) / 2.0 + line as f32 * (CELL + 4.0)) * s,
+                    wide,
+                    CELL * s,
+                );
+                cards.push((kind, side(at)));
+            }
+        }
+        // What is new, what poses and what is far away, side by side.
+        let top = region.bottom();
+        let told = signs.len().max(1) as f32;
         let strips: Vec<_> = signs
             .into_iter()
             .enumerate()
             .map(|(i, (sign, many))| {
-                let at = if packed {
-                    let part = (w + gap) / told as f32;
-                    side(rect(x + i as f32 * part, top, part - gap, STRIP * s))
-                } else {
-                    rect(x, top + i as f32 * (STRIP * s + gap), w, STRIP * s)
-                };
-                (sign, many, at)
+                let at = rect(x + i as f32 * w / told, top, w / told, STRIP * s);
+                (sign, many, side(at))
             })
             .collect();
-        let above = top;
-        let top = strips.last().map_or(top, |(_, _, at)| at.bottom() + gap);
-        let low = many > 6 || top - above + line(58.0) > room;
-        let tall = if low { 38.0 } else { 58.0 } * s;
-        let odd = many % 2;
-        let cards = kinds.into_iter().enumerate().map(|(i, kind)| {
-            let (column, line) = (((i + odd) % 2) as f32, ((i + odd) / 2) as f32);
-            let alone = odd == 1 && i == 0;
-            let column = if alone { 0.0 } else { column };
-            let at = rect(
-                x + column * (half + gap),
-                top + line * (tall + gap),
-                if alone { w } else { half },
-                tall,
-            );
-            (kind, side(at))
-        });
-        let lines = many.div_ceil(2).max(1) as f32;
-        let high = if empty { 0.0 } else { lines * (tall + gap) - gap };
-        let kinds = rect(x, top, w, high);
-        let chips = rect(x, kinds.bottom() + 10.0 * s, w, panel.chips.x * s);
-        let top = chips.bottom() + 3.0 * s;
+        let top = strips.last().map_or(top, |(_, _, at)| at.bottom() + 4.0 * s);
+        let chips = rect(x, top + 2.0 * s, w, panel.chips.x * s);
+        let top = chips.bottom();
+        // What was chosen is shown whole, so there is nothing to ask for.
+        let many = panel.inside.as_ref().map_or(0, |l| l.items.len());
+        let more = (many > PEEKED && panel.pick.is_none()).then(|| rect(x, p.bottom() - (32.0 + PAD) * s, w, 32.0 * s));
+        let low = if more.is_some() { MORE } else { PAD - 4.0 };
         Plan {
-            back: side(rect(x - 2.0 * s, p.y + 16.0 * s, 22.0 * s, 22.0 * s)),
-            close: side(rect(p.right() - 36.0 * s, p.y + 16.0 * s, 22.0 * s, 22.0 * s)),
+            back: side(rect(x, p.y + 19.0 * s, 26.0 * s, 26.0 * s)),
+            close: side(rect(p.right() - PAD * s - 26.0 * s, p.y + 19.0 * s, 26.0 * s, 26.0 * s)),
             note,
             strips,
-            kinds,
-            cards: cards.collect(),
+            kinds: region,
+            cards,
             chips,
             items: rect(
                 p.x + 8.0 * s,
                 top,
                 p.w - 16.0 * s,
-                (p.bottom() - top - 8.0 * s).max(0.0),
+                (p.bottom() - top - low * s).max(0.0),
             ),
+            more,
         }
     }
 
@@ -1661,7 +1782,7 @@ impl Scene {
         let body = panel.from.mix(&panel.at, open);
         let solid = (open * 6.0).clamp(0.0, 1.0);
         // It starts as round as the ring it grows out of.
-        let round = (body.w.min(body.h) / 2.0).min((6.0 + 60.0 * (1.0 - open).max(0.0) + 14.0) * s);
+        let round = (body.w.min(body.h) / 2.0).min((6.0 + 60.0 * (1.0 - open).max(0.0) + 18.0) * s);
         for i in 1..=8 {
             let i = i as f32;
             let at = rect(body.x, body.y + 7.0 * s, body.w, body.h).grow(i * 3.0 * s);
@@ -1682,10 +1803,16 @@ impl Scene {
             round,
             ink: look.surface.fade(solid),
         });
+        ops.push(Op::Plate {
+            at: body,
+            round,
+            top: HIGH.fade(solid),
+            foot: LOW.fade(solid),
+        });
         ops.push(Op::Line {
             at: body,
             round,
-            ink: look.line.mix(look.rim, 0.35).fade(solid),
+            ink: look.gold.fade(0.24 * solid),
             width: s,
         });
 
@@ -1712,38 +1839,85 @@ impl Scene {
         let done = fact.as_ref().is_some_and(|f| f.done);
 
         ops.push(Op::Clip(body.grow(-s)));
-        // Name, and the way back and out.
+        // Name, what its numbers say, and the way back and out.
         let (a, dy) = part(0.0);
         let deep = panel.deep();
-        let lead = if deep { 28.0 * s } else { 0.0 };
+        let lead = if deep { 34.0 * s } else { 0.0 };
         let name = folder
             .file_name()
             .unwrap_or(folder.as_os_str())
             .to_string_lossy()
             .into_owned();
-        let room = p.w - 2.0 * PAD * s - lead - 30.0 * s;
-        let name = fit(&name, 16.0 * s, Face::Bold, room, measure);
-        let at = flip(rect(p.x + PAD * s + lead, p.y + 14.0 * s + dy * 0.4, room, 26.0 * s));
+        let room = p.w - 2.0 * PAD * s - lead - 34.0 * s;
+        let name = fit(&name, 15.0 * s, Face::Bold, room, measure);
+        let at = flip(rect(p.x + PAD * s + lead, p.y + 14.0 * s + dy * 0.4, room, 21.0 * s));
         ops.push(Op::Text {
             text: name,
             at: rect(at.x + turn(a), at.y, at.w, at.h),
-            size: 16.0 * s,
+            size: 15.0 * s,
             face: Face::Bold,
             ink: look.ink.fade(a),
+            side: start,
+        });
+        let hint = match panel.over {
+            Some(Spot::Kind(kind)) => Some(kind),
+            _ => None,
+        };
+        let told = self.told(panel, hint).unwrap_or_default();
+        let sign = match (panel.over, panel.pick) {
+            (Some(Spot::Sign(sign)), _) => Some(sign),
+            (_, Some(Pick::Sign(sign))) if hint.is_none() => Some(sign),
+            _ => None,
+        };
+        let says = if !done {
+            t("يعدّ الملفات…", "Counting…").to_string()
+        } else if let Some(sign) = sign {
+            let many = if told.1 > 0 {
+                apart(&words::size(told.1))
+            } else {
+                words::files(told.0)
+            };
+            format!("{} · {many}", about_sign(sign).0)
+        } else if hint.or(panel.kind()).is_some() {
+            format!(
+                "{} {} · {}",
+                words::percent(told.0, totals.files),
+                t("من الملفات", "of the files"),
+                apart(&words::size(told.1))
+            )
+        } else {
+            let mut says = format!("{} · {}", words::files(told.0), apart(&words::size(told.1)));
+            if totals.folders > 0 {
+                says = format!("{says} · {}", words::folders(totals.folders));
+            }
+            says
+        };
+        ops.push(Op::Text {
+            text: fit(&says, 11.0 * s, Face::Plain, plan.note.w, measure),
+            at: rect(plan.note.x, plan.note.y + dy * 0.4, plan.note.w, plan.note.h),
+            size: 11.0 * s,
+            face: Face::Plain,
+            ink: look.ink2.fade(a),
             side: start,
         });
         let button = |ops: &mut Vec<Op>, at: Rect, icon: char, on: bool| {
             if on {
                 ops.push(Op::Fill {
-                    at: at.grow(3.0 * s),
-                    round: 14.0 * s,
+                    at,
+                    round: 9.0 * s,
                     ink: look.hover.fade(a),
                 });
             }
+            ops.push(Op::Line {
+                at,
+                round: 9.0 * s,
+                ink: look.gold.fade(0.16 * a),
+                width: s,
+            });
             ops.push(Op::Text {
                 text: icon.to_string(),
                 at,
-                size: 16.0 * s,
+                size: 14.0 * s,
                 face: Face::Icon,
                 ink: if on { look.ink } else { look.ink2 }.fade(a),
                 side: Side::Center,
@@ -1757,66 +1931,54 @@ impl Scene {
 
         self.draw_dial(panel, fact.as_ref(), ops, measure);
 
-        // Under the dial: what is being looked at, or the folder as a whole.
-        let lens = panel.lens.x.clamp(0.0, 1.0);
-        let (a, dy) = part(1.0);
-        let centred = |ops: &mut Vec<Op>, text: String, y: f32, size: f32, face, ink| {
-            ops.push(Op::Text {
-                text,
-                at: rect(plan.note.x, plan.note.y + y * s + dy, plan.note.w, 20.0 * s),
-                size: size * s,
-                face,
-                ink,
-                side: Side::Center,
-            })
-        };
-        let hint = match panel.over {
-            Some(Spot::Kind(kind)) => Some(kind),
-            _ => None,
-        };
-        if lens < 0.99 {
-            let a = a * (1.0 - lens);
-            let told = self.told(panel, hint).unwrap_or_default();
-            let sign = match (panel.over, panel.pick) {
-                (Some(Spot::Sign(sign)), _) => Some(sign),
-                (_, Some(Pick::Sign(sign))) if hint.is_none() => Some(sign),
-                _ => None,
-            };
-            let (top, low) = if !done {
-                (t("يعدّ الملفات…", "Counting…").to_string(), String::new())
-            } else if let Some(sign) = sign {
-                let top = if told.1 > 0 {
-                    words::size(told.1)
-                } else {
-                    words::files(told.0)
-                };
-                (top, about_sign(sign).1.to_string())
-            } else if hint.or(panel.kind()).is_some() {
-                let part = words::percent(told.0, totals.files);
-                (
-                    words::size(told.1),
-                    format!("{part} {}", t("من الملفات", "of the files")),
-                )
-            } else {
-                (words::size(told.1), words::folders(totals.folders))
-            };
-            centred(ops, top, 0.0, 14.0, Face::Bold, look.ink.fade(a));
-            centred(ops, low, 20.0, 12.5, Face::Plain, look.ink2.fade(a));
-        }
         let shown = panel
             .shots
             .last()
             .and_then(|s| panel.inside.as_ref()?.items.get(s.item));
-        if let Some(item) = shown.filter(|_| lens > 0.01) {
-            let a = a * lens;
-            let name = in_order(fit(&item.name, 14.0 * s, Face::Bold, plan.note.w - 8.0 * s, measure));
-            centred(ops, name, 0.0, 14.0, Face::Bold, look.ink.fade(a));
-            let note = self.about(item, folder);
-            centred(ops, note, 20.0, 12.5, Face::Plain, look.ink2.fade(a));
+        // A file that is looked at is named where the kinds are, unless they are pointed at.
+        let naming = match panel.over {
+            Some(Spot::Kind(_) | Spot::Sign(_)) => 0.0,
+            _ => panel.lens.x.clamp(0.0, 1.0),
+        };
+        if done && plan.kinds.h > 0.0 {
+            let (a, dy) = part(1.0);
+            ops.push(Op::Fill {
+                at: rect(plan.kinds.x, plan.kinds.y, plan.kinds.w, s),
+                round: 0.0,
+                ink: look.gold.fade(0.11 * a),
+            });
+            if let Some(item) = shown.filter(|_| naming > 0.01) {
+                let a = a * naming;
+                let line = |y: f32, h: f32| rect(plan.kinds.x, plan.kinds.y + y * s + dy, plan.kinds.w, h * s);
+                ops.push(Op::Text {
+                    text: in_order(fit(&item.name, 13.5 * s, Face::Bold, plan.kinds.w, measure)),
+                    at: line(5.0, 20.0),
+                    size: 13.5 * s,
+                    face: Face::Bold,
+                    ink: look.ink.fade(a),
+                    side: Side::Center,
+                });
+                ops.push(Op::Text {
+                    text: fit(&self.about(item, folder), 11.0 * s, Face::Plain, plan.kinds.w, measure),
+                    at: line(25.0, 16.0),
+                    size: 11.0 * s,
+                    face: Face::Plain,
+                    ink: look.ink2.fade(a),
+                    side: Side::Center,
+                });
+            }
         }
 
-        // Which kinds, how many of each, how large, and what share of the folder.
         if done {
+            if let (Some(first), Some(last)) = (plan.strips.first(), plan.strips.last()) {
+                let (a, dy) = part(1.1);
+                let (from, to) = (first.2.x.min(last.2.x), first.2.right().max(last.2.right()));
+                ops.push(Op::Fill {
+                    at: rect(from, first.2.y + dy, to - from, first.2.h),
+                    round: 10.0 * s,
+                    ink: look.ivory.fade(0.035 * a),
+                });
+            }
             for (i, (sign, many, at)) in plan.strips.iter().enumerate() {
                 let (a, dy) = part(1.1 + i as f32 * 0.2);
                 let at = rect(at.x, at.y + dy, at.w, at.h);
@@ -1827,29 +1989,20 @@ impl Scene {
             let looked = shown.filter(|i| !i.folder && panel.focus.is_some()).map(|i| i.kind);
             let any = panel.chosen.iter().map(|c| c.x).fold(0.0, f32::max);
             for (i, (kind, at)) in plan.cards.iter().enumerate() {
-                let (a, dy) = part(1.2 + i as f32 * 0.22);
+                let (a, dy) = part(1.2 + i as f32 * 0.12);
                 let at = rect(at.x, at.y + dy, at.w, at.h);
                 let away = looked.is_some_and(|k| k != kind.kind);
-                let away = if away && panel.pick.is_none() { 0.35 * lens } else { 0.0 };
+                let away = if away && panel.pick.is_none() { 0.35 } else { 0.0 };
                 let on = panel.chosen[kind.kind as usize].x;
-                let a = a * (1.0 - away) * (1.0 - 0.42 * any * (1.0 - on.clamp(0.0, 1.0)));
-                let share = kind.count as f32 / totals.files.max(1) as f32;
-                self.draw_card(
-                    panel,
-                    kind,
-                    at,
-                    share * ((a - 0.2) / 0.3).clamp(0.0, 1.0),
-                    a,
-                    ops,
-                    measure,
-                );
+                let a = a * (1.0 - away) * (1.0 - 0.5 * any * (1.0 - on.clamp(0.0, 1.0))) * (1.0 - naming);
+                self.draw_card(panel, kind, at, a, ops, measure);
             }
             self.draw_endings(panel, &plan, ops);
         } else if totals.skipped > 0 {
             let (a, dy) = part(1.4);
             ops.push(Op::Text {
                 text: t("هذا المجلد محمي من النظام", "The system protects this folder").to_string(),
-                at: rect(plan.kinds.x, plan.kinds.y + dy, plan.kinds.w, 24.0 * s),
+                at: rect(plan.items.x, plan.items.y + dy, plan.items.w, 24.0 * s),
                 size: 13.0 * s,
                 face: Face::Plain,
                 ink: look.warn.fade(a),
@@ -1861,6 +2014,37 @@ impl Scene {
             (t, (1.0 - t) * 12.0 * s)
         };
         self.draw_items(panel, &plan, &deal, &turn, &flip, ops, measure);
+        if let (Some(at), Some(inside)) = (plan.more, &panel.inside) {
+            let (a, _) = deal(1.6);
+            let near = panel.over == Some(Spot::All);
+            let round = 11.0 * s;
+            ops.push(Op::Plate {
+                at,
+                round,
+                top: look.gold.fade(a * if near { 0.2 } else { 0.1 }),
+                foot: look.gold.fade(a * if near { 0.1 } else { 0.03 }),
+            });
+            ops.push(Op::Line {
+                at,
+                round,
+                ink: look.gold.fade(a * 0.4),
+                width: s,
+            });
+            let text = if panel.all {
+                t("عرض أقل", "Show less").to_string()
+            } else {
+                let many = words::number(inside.items.len() as u64);
+                format!("{}  ·  {many}", t("كل الملفات", "All files"))
+            };
+            ops.push(Op::Text {
+                text,
+                at,
+                size: 12.0 * s,
+                face: Face::Bold,
+                ink: look.gold.mix(look.ivory, 0.45).fade(a),
+                side: Side::Center,
+            });
+        }
         ops.push(Op::Unclip);
         // The clicked ring leaves its row and grows; until it has room the dial is drawn on top.
         if open < 0.25 {
@@ -1895,89 +2079,64 @@ impl Scene {
         let (s, look) = (self.scale, &self.look);
         let on = panel.strips[sign as usize].x.clamp(0.0, 1.0);
         let picked = panel.pick == Some(Pick::Sign(sign));
-        let (round, at) = (12.0 * s, at.grow(1.2 * s * on));
-        // Good news is gold, a warning glows, and what is far away stays pale.
-        let (top, foot, ink) = match sign {
-            Sign::New => (look.gold, look.gold.mix(look.enamel, 0.16), NIGHT),
-            Sign::Poses => (
-                look.enamel.mix(look.gold, 0.10),
-                look.enamel.mix(NIGHT, 0.25),
-                look.ivory,
-            ),
-            Sign::Away => (NIGHT.mix(look.ivory, 0.20), NIGHT.mix(look.ivory, 0.13), look.ivory),
+        let inner = rect(at.x + 2.0 * s, at.y + 2.0 * s, at.w - 4.0 * s, at.h - 4.0 * s);
+        // Good news is gold, a warning is red, and what is far away stays pale.
+        let tone = match sign {
+            Sign::New => look.gold,
+            Sign::Poses => RED.mix(look.ivory, 0.2),
+            Sign::Away => look.ink2,
         };
-        ops.push(Op::Plate {
-            at,
-            round,
-            top: top.mix(look.ivory, 0.16 * on).fade(alpha),
-            foot: foot.mix(look.ivory, 0.16 * on).fade(alpha),
-        });
-        ops.push(Op::Line {
-            at,
-            round,
-            ink: if picked { look.ink } else { look.gold }.fade(alpha * (0.25 + 0.75 * on)),
-            width: (1.0 + 0.6 * on) * s,
-        });
-        let rtl = !words::english();
-        let (start, end) = if rtl {
-            (Side::Right, Side::Left)
-        } else {
-            (Side::Left, Side::Right)
-        };
-        let slim = at.w < 250.0 * s;
-        let (pad, body, big) = if slim {
-            (9.0 * s, 12.5 * s, 15.0 * s)
-        } else {
-            (13.0 * s, 13.5 * s, 16.0 * s)
-        };
-        let inner = rect(at.x + pad, at.y, at.w - 2.0 * pad, at.h);
-        ops.push(Op::Text {
-            text: about_sign(sign).2.to_string(),
-            at: inner,
-            size: if slim { 15.0 } else { 17.0 } * s,
-            face: Face::Icon,
-            ink: ink.fade(alpha),
-            side: start,
-        });
+        if on > 0.01 || picked {
+            let wash = 0.14 * on + if picked { 0.12 } else { 0.0 };
+            ops.push(Op::Fill {
+                at: inner,
+                round: 8.0 * s,
+                ink: tone.fade(alpha * wash),
+            });
+        }
+        if picked {
+            ops.push(Op::Line {
+                at: inner,
+                round: 8.0 * s,
+                ink: tone.fade(alpha * 0.8),
+                width: s,
+            });
+        }
+        // The number and one word, together in the middle.
         let count = sign_count(sign, many);
-        let wide = measure.width(&count, big, Face::Bold);
-        let lead = if slim { 20.0 } else { 27.0 } * s;
-        let room = inner.w - lead - wide - 4.0 * s;
-        let word = rect(
-            if rtl { inner.x } else { inner.x + lead },
-            inner.y,
-            inner.w - lead,
-            inner.h,
-        );
-        // Beside others there is room for one word only.
-        let name = if slim { about_sign(sign).3 } else { about_sign(sign).0 };
-        ops.push(Op::Text {
-            text: fit(name, body, Face::Bold, room, measure),
-            at: word,
-            size: body,
-            face: Face::Bold,
-            ink: ink.fade(alpha),
-            side: start,
-        });
+        let word = about_sign(sign).3;
+        let wide = measure.width(&count, 12.0 * s, Face::Bold);
+        let used = measure.width(word, 11.0 * s, Face::Plain);
+        let left = at.cx() - (wide + used + 5.0 * s) / 2.0;
+        let (number, name) = if words::english() {
+            (left, left + wide + 5.0 * s)
+        } else {
+            (left + used + 5.0 * s, left)
+        };
         ops.push(Op::Text {
             text: count,
-            at: inner,
-            size: big,
+            at: rect(number, at.y, wide + s, at.h),
+            size: 12.0 * s,
             face: Face::Bold,
-            ink: ink.fade(alpha),
-            side: end,
+            ink: tone.mix(look.ivory, 0.15).fade(alpha),
+            side: Side::Center,
+        });
+        ops.push(Op::Text {
+            text: word.to_string(),
+            at: rect(name, at.y, used + s, at.h),
+            size: 11.0 * s,
+            face: Face::Plain,
+            ink: look.ivory.fade(alpha * 0.8),
+            side: Side::Center,
         });
     }
 
-    /// One kind of file: a cell of enamel, filled as far as its share of the
-    /// folder and closed with a gold wire, the way cloisonné is made.
-    #[allow(clippy::too_many_arguments)]
+    /// One kind of file: a stroke of its colour, how many, and its name.
     fn draw_card(
         &self,
         panel: &Panel,
         kind: &KindCount,
         at: Rect,
-        share: f32,
         alpha: f32,
         ops: &mut Vec<Op>,
         measure: &mut dyn Measure,
@@ -1986,105 +2145,75 @@ impl Scene {
             return;
         }
         let (s, look, i) = (self.scale, &self.look, kind.kind as usize);
-        let (lit, on) = (panel.lit[i].x, panel.chosen[i].x.clamp(0.0, 1.0));
-        let (gem, round) = (look.gems[i], 12.0 * s);
-        let light = 0.10 * lit + 0.08 * on;
-        let at = at.grow(1.4 * s * lit);
-        let deep = |t: f32| gem.mix(NIGHT, t - light).fade(alpha);
-        ops.push(Op::Plate {
+        let (lit, on) = (panel.lit[i].x.clamp(0.0, 1.0), panel.chosen[i].x.clamp(0.0, 1.0));
+        let tone = look.embers[i];
+        let round = 8.0 * s;
+        ops.push(Op::Fill {
             at,
             round,
-            top: deep(0.74),
-            foot: deep(0.82),
+            ink: look.ivory.fade(alpha * 0.035),
         });
-        let rtl = !words::english();
-        let w = (at.w * share.clamp(0.0, 1.0)).max(5.0 * s * share.min(0.01) * 100.0);
-        let x = if rtl { at.right() - w } else { at.x };
-        ops.push(Op::Clip(rect(x, at.y, w, at.h)));
-        ops.push(Op::Plate {
-            at,
-            round,
-            top: deep(0.36),
-            foot: deep(0.54),
-        });
-        ops.push(Op::Unclip);
-        if share < 0.985 {
-            let x = if rtl { x } else { x + w } - 0.6 * s;
-            // Only its ends show, above and below the words.
-            let (gold, long) = (look.gold.fade(alpha), 13.0 * s);
-            let (strong, weak) = (gold, gold.fade(0.0));
-            for (y, top, foot) in [(at.y + s, strong, weak), (at.bottom() - s - long, weak, strong)] {
-                ops.push(Op::Plate {
-                    at: rect(x, y, 1.3 * s, long),
-                    round: 0.0,
-                    top,
-                    foot,
-                });
-            }
+        if lit > 0.01 || on > 0.01 {
+            ops.push(Op::Fill {
+                at,
+                round,
+                ink: tone.fade(alpha * (0.12 * lit + 0.16 * on)),
+            });
         }
-        ops.push(Op::Line {
-            at,
-            round,
-            ink: look.gold.fade(alpha * (0.16 + 0.34 * lit).max(on)),
-            width: (1.0 + 0.6 * on) * s,
-        });
-        let (start, end) = if rtl {
-            (Side::Right, Side::Left)
-        } else {
-            (Side::Left, Side::Right)
-        };
-        let inner = rect(at.x + 13.0 * s, at.y, at.w - 26.0 * s, at.h);
-        let small = at.h < 44.0 * s;
-        let line = |y: f32| rect(inner.x, at.y + (y - 10.0) * s, inner.w, 20.0 * s);
-        let (first, second) = if small {
-            (rect(inner.x, at.y, inner.w, at.h), None)
-        } else {
-            (line(20.5), Some(line(40.5)))
-        };
         let count = words::number(kind.count);
-        let big = if small { 15.0 } else { 21.0 } * s;
-        let room = inner.w - measure.width(&count, big, Face::Bold) - 8.0 * s;
+        let wide = measure.width(&count, 12.0 * s, Face::Bold);
+        // Mark, its gap, the number, its gap: what stands before the name.
+        let lead = (3.0 + 5.0 + 4.0) * s + wide;
+        let room = at.w - lead - 8.0 * s;
+        let mut name = words::kind(kind.kind);
+        if measure.width(name, 10.5 * s, Face::Plain) > room {
+            // "Design & fonts" is "Design", and "ملفات مضغوطة" is "مضغوطة".
+            let short = name.strip_prefix("ملفات ").unwrap_or(name);
+            name = short.split(" & ").next().unwrap_or(short);
+            name = name.split(" و").next().unwrap_or(name);
+        }
+        let name = fit(name, 10.5 * s, Face::Plain, room, measure);
+        let used = measure.width(&name, 10.5 * s, Face::Plain).min(room);
+        let rtl = !words::english();
+        let begin = at.cx() - (lead + used) / 2.0;
+        // Everything is measured from the side the line is read from.
+        let from = |near: f32, w: f32| {
+            let x = if rtl {
+                2.0 * at.cx() - (begin + near) - w
+            } else {
+                begin + near
+            };
+            rect(x, at.y, w, at.h)
+        };
+        let mark = from(0.0, 3.0 * s);
+        ops.push(Op::Fill {
+            at: rect(mark.x, at.cy() - 5.5 * s, mark.w, 11.0 * s),
+            round: 1.5 * s,
+            ink: tone.fade(alpha),
+        });
         ops.push(Op::Text {
             text: count,
-            at: first,
-            size: big,
+            at: from(8.0 * s, wide + s),
+            size: 12.0 * s,
             face: Face::Bold,
             ink: look.ivory.fade(alpha),
-            side: end,
+            side: Side::Center,
         });
         ops.push(Op::Text {
-            text: fit(words::kind(kind.kind), 13.5 * s, Face::Bold, room, measure),
-            at: first,
-            size: 13.5 * s,
-            face: Face::Bold,
-            ink: look.ivory.fade(alpha),
-            side: start,
+            text: name,
+            at: from(lead, used + s),
+            size: 10.5 * s,
+            face: Face::Plain,
+            ink: look.ivory.fade(alpha * (0.66 + 0.34 * lit.max(on))),
+            side: Side::Center,
         });
-        if let Some(at) = second {
-            ops.push(Op::Text {
-                text: words::size(kind.size),
-                at,
-                size: 12.0 * s,
-                face: Face::Plain,
-                ink: look.ivory.fade(alpha * 0.84),
-                side: start,
-            });
-            ops.push(Op::Text {
-                text: sign(kind.kind).to_string(),
-                at,
-                size: 15.0 * s,
-                face: Face::Icon,
-                ink: look.gold.fade(alpha),
-                side: end,
-            });
-        }
     }
 
     /// The endings of the chosen kind, each with its number.
     fn draw_endings(&self, panel: &Panel, plan: &Plan, ops: &mut Vec<Op>) {
         let (s, look) = (self.scale, &self.look);
         let Some(kind) = panel.kind() else { return };
-        let (gem, exts) = (look.gems[kind as usize], self.exts(panel));
+        let (tone, exts) = (look.embers[kind as usize], self.exts(panel));
         let come = panel.chosen[kind as usize].x.clamp(0.0, 1.0);
         for (i, at) in self.endings(panel, plan) {
             let a = (come * 2.2 - 0.6 - i as f32 * 0.1).clamp(0.0, 1.0);
@@ -2095,9 +2224,9 @@ impl Scene {
                 at,
                 round: at.h / 2.0,
                 ink: if on {
-                    look.gold
+                    tone
                 } else {
-                    gem.mix(NIGHT, if near { 0.46 } else { 0.70 })
+                    tone.fade(if near { 0.30 } else { 0.16 })
                 }
                 .fade(a),
             });
@@ -2149,22 +2278,32 @@ impl Scene {
         let here = ((panel.open.x - 0.2) / 0.5).clamp(0.0, 1.0);
         let lens = panel.lens.x.clamp(0.0, 1.0);
 
-        // The page around it takes on a little of the garnet.
-        let haze = look.enamel.fade(here * if look.dark { 0.34 } else { 0.13 });
+        // The light the ring gives off, in the colour of what is asked about.
+        let hint = match panel.over {
+            Some(Spot::Kind(kind)) => Some(kind),
+            _ => None,
+        };
+        let tint = hint
+            .or(panel.kind())
+            .map_or(look.embers[0], |k| look.embers[k as usize]);
+        for (wide, light) in [(30.0, 0.022), (20.0, 0.028), (11.0, 0.036)] {
+            ops.push(Op::Arc {
+                x: dial.x,
+                y: dial.y,
+                r: (RING + 0.7 * WIDER * dial.see) * k,
+                from: 0.0,
+                sweep: TAU,
+                width: wide * k,
+                ink: tint.fade(here * light),
+            });
+        }
+        // The middle takes a little of the colour too.
         ops.push(Op::Glaze {
             x: dial.x,
             y: dial.y,
-            r: (REACH + 22.0) * k,
-            inner: haze,
-            outer: haze.fade(0.0),
-        });
-        self.draw_enamel(dial, panel.glaze, here, ops);
-        ops.push(Op::Engraving {
-            x: dial.x,
-            y: dial.y,
             r: dial.disc,
-            light: panel.light.x,
-            ink: panel.glaze.mix(look.gold, 0.55).fade(here * 0.62 * (1.0 - lens)),
+            inner: panel.glaze.mix(NIGHT, 0.3).fade(here * 0.75),
+            outer: panel.glaze.mix(NIGHT, 0.6).fade(0.0),
         });
 
         let number = here * (1.0 - lens);
@@ -2188,14 +2327,10 @@ impl Scene {
                 (None, Some(noun)) => (digits, noun.trim().to_string()),
                 (None, None) => (all, String::new()),
             };
-            let most = 46.0 * k;
-            let wide = measure.width(&big, 46.0 * s, Face::Bold) / s * k;
-            let size = if wide > 138.0 * k {
-                most * 138.0 * k / wide
-            } else {
-                most
-            };
-            let up = if small.is_empty() { 0.0 } else { 9.0 * k };
+            let most = 34.0 * k;
+            let wide = measure.width(&big, 34.0 * s, Face::Bold) / s * k;
+            let size = if wide > 84.0 * k { most * 84.0 * k / wide } else { most };
+            let up = if small.is_empty() { 0.0 } else { 7.0 * k };
             let at = |dy: f32, h: f32| rect(dial.x - dial.disc, dial.y + dy - h / 2.0, 2.0 * dial.disc, h);
             ops.push(Op::Text {
                 text: big,
@@ -2207,8 +2342,8 @@ impl Scene {
             });
             ops.push(Op::Text {
                 text: small,
-                at: at(size * 0.5 + 8.0 * k, 20.0 * k),
-                size: 14.0 * k,
+                at: at(size * 0.5 + 5.0 * k, 16.0 * k),
+                size: 11.0 * k,
                 face: Face::Plain,
                 ink: look.ivory.fade(number * 0.86),
                 side: Side::Center,
@@ -2220,46 +2355,23 @@ impl Scene {
                 self.draw_shot(&inside.items[shot.item], shot, dial, alpha, ops, measure);
             }
         }
-        // A gold wire closes the enamel, and a bead on it says where the file is.
-        ops.push(Op::Arc {
-            x: dial.x,
-            y: dial.y,
-            r: dial.disc + 0.5 * s,
-            from: 0.0,
-            sweep: TAU,
-            width: 1.5 * s,
-            ink: look.gold.fade(here),
-        });
-
         let leave = if panel.closing {
             ((panel.open.x - 0.35) / 0.5).clamp(0.0, 1.0)
         } else {
             1.0
         };
-        if let Some((inside, fade)) = &panel.leaving {
-            let left = fade.x.clamp(0.0, 1.0);
-            self.draw_rays(panel, inside, dial, &|_| left, (1.0 - left) * 0.4, ops);
+        // The ring that grew out of the little one gives way to the embers.
+        let come = if done {
+            (panel.flower / 0.2).clamp(0.0, 1.0) * leave
+        } else {
+            // While it is read the little ring hands over to the ash.
+            ((panel.open.x - 0.45) / 0.4).clamp(0.0, 1.0) * leave
+        };
+        if come < 1.0 {
+            let tone = |kind: usize, _| look.embers[kind].fade(1.0 - come);
+            self.draw_ring(&panel.shares, dial, 1.0, tone, &REST, 1.0 - come, !done, ops);
         }
-        if let Some(inside) = &panel.inside {
-            let grown = |angle: f32| rise(panel.bloom - 0.12 - angle / TAU * 0.42) * leave;
-            self.draw_rays(panel, inside, dial, &grown, 0.0, ops);
-        }
-        self.draw_crown(panel, dial, leave, ops);
-        let any = panel.lit.iter().map(|l| l.x).fold(0.0, f32::max);
-        let tone = |kind: usize, ink: Ink| ink.fade(1.0 - 0.6 * (any - panel.lit[kind].x).max(0.0));
-        self.draw_ring(&panel.shares, dial, 1.0, tone, &REST, 1.0, !done, ops);
-        if lens > 0.01 {
-            let (sin, cos) = panel.needle.x.sin_cos();
-            let (x, y) = (dial.x + dial.disc * sin, dial.y - dial.disc * cos);
-            for (r, ink) in [(4.6, NIGHT), (3.4, look.gold)] {
-                let r = r * k * lens;
-                ops.push(Op::Fill {
-                    at: rect(x - r, y - r, 2.0 * r, 2.0 * r),
-                    round: r,
-                    ink: ink.fade(lens * here),
-                });
-            }
-        }
+        self.draw_halo(panel, fact, dial, leave, ops);
     }
 
     /// Fired enamel: bright where the light falls, almost night at the edge.
@@ -2273,128 +2385,150 @@ impl Scene {
         });
     }
 
-    /// The petals: every kind has as many as its share of the folder, and
-    /// between any two of them the tip of a garnet one looks out from behind.
-    fn draw_crown(&self, panel: &Panel, dial: Dial, leave: f32, ops: &mut Vec<Op>) {
+    /// The halo: every kind has an arc of embers as long as its share of the
+    /// folder. It catches light once around, the chosen kind swells, newcomers
+    /// throw sparks and a disguised program burns red.
+    fn draw_halo(&self, panel: &Panel, fact: Option<&Fact>, dial: Dial, leave: f32, ops: &mut Vec<Op>) {
         let (look, k) = (&self.look, dial.k);
-        let foot = (FOOT + WIDER * dial.see) * k;
-        let tall = PETAL - WIDER * dial.see;
-        let any = panel.lit.iter().map(|l| l.x).fold(0.0, f32::max);
-        let grown = |angle: f32| (rise(panel.flower - angle / TAU * 0.3) * leave).max(0.0);
-        let near = |angle: f32| {
-            let away = (angle - panel.needle.x + PI).rem_euclid(TAU) - PI;
-            (-(away / 0.26).powi(2)).exp() * dial.see
-        };
-        let petals = petals(&panel.shares);
-        let many = petals.len();
-        for (i, petal) in petals.iter().enumerate() {
-            let before = &petals[(i + many - 1) % many];
-            let wide = petal.sweep.min(before.sweep) * 0.78;
-            let up = grown(petal.from) * petal.grown.min(before.grown) * (1.0 - 0.8 * dial.see);
-            ops.push(Op::Petal {
-                x: dial.x,
-                y: dial.y,
-                r: foot,
-                tall: (tall + 2.5) * k * up,
-                from: petal.from - wide / 2.0,
-                sweep: wide,
-                foot: look.enamel.mix(NIGHT, 0.5),
-                tip: look.enamel,
-                rim: look.gold.fade(0.55),
-                alpha: up.min(1.0) * (1.0 - 0.6 * any),
-            });
-        }
-        // The seeds lie on top, so the petals of one kind stay together.
-        let mut seeds = Vec::with_capacity(many);
-        for petal in &petals {
-            let middle = petal.from + petal.sweep / 2.0;
-            let (lit, near) = (panel.lit[petal.kind].x, near(middle));
-            let up = grown(middle) * petal.grown;
-            // Folded they are a string of pearls around the picture.
-            let wide = petal.sweep * 0.93 * (1.0 - 0.58 * dial.see * (1.0 - near));
-            let tone = look.kinds[petal.kind];
-            let tall = (tall * up + 3.5 * lit * petal.grown + 6.0 * near) * k;
-            let alpha = up.min(1.0) * (1.0 - 0.6 * (any - lit).max(0.0));
-            ops.push(Op::Petal {
-                x: dial.x,
-                y: dial.y,
-                r: foot,
-                tall,
-                from: middle - wide / 2.0,
-                sweep: wide,
-                foot: tone.mix(NIGHT, 0.46),
-                tip: tone.mix(look.ivory, 0.10),
-                rim: look.gold.fade(0.5),
-                alpha,
-            });
-            // The seed.
-            let r = 1.7 * k * up.min(1.0) * (1.0 - dial.see);
-            if r > 0.4 && petal.sweep * FOOT > 9.0 {
-                let (sin, cos) = middle.sin_cos();
-                let at = foot + tall * 0.42;
-                seeds.push(Op::Fill {
-                    at: rect(dial.x + at * sin - r, dial.y - at * cos - r, 2.0 * r, 2.0 * r),
-                    round: r,
-                    ink: look.gold.fade(alpha),
+        // While the folder is still being read, a light goes round its ash.
+        if !fact.is_some_and(|f| f.done) {
+            let here = ((panel.open.x - 0.45) / 0.4).clamp(0.0, 1.0) * leave;
+            let head = (self.clock * 0.55).fract();
+            let whole = [(Kind::Other as usize, 0.0, TAU)];
+            for ember in embers::lay(&self.embers, &whole, panel.drift) {
+                let behind = (head - ember.angle / TAU).rem_euclid(1.0);
+                let hot = (-behind * 9.0).exp();
+                let light = here * (0.14 + 0.86 * hot) * (0.5 + 0.5 * ember.weight);
+                if light < 0.03 {
+                    continue;
+                }
+                let (sin, cos) = ember.angle.sin_cos();
+                let r = (RING + ember.across * SPREAD) * k;
+                ops.push(Op::Dot {
+                    x: dial.x + r * sin,
+                    y: dial.y - r * cos,
+                    r: (0.65 + 1.75 * ember.weight.powi(3)) * (1.0 + 0.7 * hot) * GRAIN * k,
+                    ink: ASH.mix(SPARK, hot).fade(light),
                 });
             }
+            return;
         }
-        ops.append(&mut seeds);
-    }
-
-    /// One ray for every file, longer for the heavier ones, with a bead at its end.
-    fn draw_rays(
-        &self,
-        panel: &Panel,
-        inside: &Inside,
-        dial: Dial,
-        grown: &dyn Fn(f32) -> f32,
-        spin: f32,
-        ops: &mut Vec<Op>,
-    ) {
-        let (look, k) = (&self.look, dial.k);
-        let lens = panel.lens.x.clamp(0.0, 1.0);
+        // Moving things are only worth it while the embers still drift.
+        let live = if self.calm {
+            0.0
+        } else {
+            (panel.stir / 2.0).clamp(0.0, 1.0)
+        };
         let any = panel.lit.iter().map(|l| l.x).fold(0.0, f32::max);
-        let many = inside.items.len();
-        let rays = many.min(MARKS);
-        let reach = (TAU / rays.max(1) as f32 * 2.2).clamp(0.10, 0.30);
-        let space = TAU * RAY / rays.max(1) as f32;
-        let (thick, bead) = ((space * 0.26).clamp(1.0, 1.7), (space * 0.36).clamp(1.3, 2.4));
-        for i in 0..rays {
-            let item = &inside.items[i * many / rays];
-            let angle = i as f32 / rays as f32 * TAU;
-            let grown = grown(angle).max(0.0);
-            if grown < 0.01 {
+        let picked = panel.chosen.iter().map(|c| c.x).fold(0.0, f32::max).clamp(0.0, 1.0);
+        let gap = 0.07;
+        let arcs = arcs(&panel.shares, gap, PIECE);
+        let middle = |kind: usize| arcs.iter().find(|a| a.0 == kind).map(|a| a.1 + a.2 / 2.0);
+        let off_from = |angle: f32, at: f32| (angle - at + PI).rem_euclid(TAU) - PI;
+        // A program that poses as something else burns on the arc of the programs.
+        let poses = fact.is_some_and(|f| f.sign(Sign::Poses) > 0) && panel.pick.is_none();
+        let threat = poses
+            .then(|| middle(Kind::Program as usize).or_else(|| middle(Kind::Code as usize)))
+            .flatten();
+        // Two quick beats and a rest, like a heart.
+        let throb = (panel.drift * 4.4).sin().max(0.0).powi(6);
+        let beat = (throb + 0.6 * (panel.drift * 4.4 - 1.1).sin().max(0.0).powi(6)) * live;
+        let newcomers = panel.newcomers.filter(|_| panel.pick.is_none());
+        let head = panel.flower / IGNITE;
+        for ember in embers::lay(&self.embers, &arcs, panel.drift) {
+            let turn = ember.angle / TAU;
+            let up = (rise(panel.flower - turn * IGNITE) * leave).max(0.0);
+            let away = off_from(ember.angle, panel.needle.x);
+            let near = (-(away / 0.3).powi(2)).exp() * dial.see;
+            let hot = panel.lit[ember.kind].x;
+            let others = (any - hot).max(0.0);
+            let mine = panel.chosen[ember.kind].x.clamp(0.0, 1.0);
+            let aside = 0.4 * dial.see * (1.0 - near);
+            let burns = threat.map_or(0.0, |at| (-(off_from(ember.angle, at) / 0.22).powi(2)).exp());
+            // The light that goes round first, hottest at its head.
+            let catching = if panel.flower < IGNITE + 0.2 {
+                (-((turn - head) / 0.07).powi(2)).exp() * leave
+            } else {
+                0.0
+            };
+            let light = ember.ends.max(burns)
+                * up.min(1.0)
+                * (0.5 + 0.5 * ember.weight)
+                * (1.0 - 0.7 * others)
+                * (1.0 - 0.78 * picked * (1.0 - mine))
+                * (1.0 - aside)
+                * (1.0 + 0.4 * hot + 0.5 * near + 0.5 * mine + burns + catching);
+            // Ahead of the light going round, it is still ash.
+            if up <= 0.0 && !panel.closing {
+                let (sin, cos) = ember.angle.sin_cos();
+                let r = (RING + ember.across * SPREAD) * k;
+                ops.push(Op::Dot {
+                    x: dial.x + r * sin,
+                    y: dial.y - r * cos,
+                    r: (0.65 + 1.75 * ember.weight.powi(3)) * GRAIN * k,
+                    ink: ASH.fade(0.3 * ember.ends * ((panel.open.x - 0.45) / 0.4).clamp(0.0, 1.0)),
+                });
                 continue;
             }
-            let away = (angle - panel.needle.x + PI).rem_euclid(TAU) - PI;
-            let near = (-(away / reach).powi(2)).exp() * lens;
-            let (ink, long, lit) = if item.folder {
-                (look.ink, 7.0, 0.0)
-            } else {
-                let weight = ((item.size.max(1) as f32).log2() - 8.0) / 22.0;
-                let kind = item.kind as usize;
-                (look.kinds[kind], 5.0 + 13.0 * weight.clamp(0.0, 1.0), panel.lit[kind].x)
-            };
-            let long = (long * grown + 9.0 * near + 3.0 * lit) * k;
-            let (sin, cos) = (angle + spin).sin_cos();
-            let from = (RAY + 2.0 * near) * k;
-            let at = |r: f32| (dial.x + r * sin, dial.y - r * cos);
-            let quiet = (1.0 - 0.5 * lens * (1.0 - near)) * (1.0 - 0.75 * (any - lit).max(0.0));
-            let ink = ink.fade(grown.min(1.0) * quiet);
-            let end = at(from + long);
-            ops.push(Op::Stroke {
-                from: at(from),
-                to: end,
-                width: thick * (1.0 + 0.3 * near) * k,
-                ink: ink.fade(0.8),
+            if light < 0.03 {
+                continue;
+            }
+            let swell = 1.0 + 0.5 * mine;
+            let off = ember.across * SPREAD * (1.0 - 0.45 * dial.see) * swell;
+            let lean = 2.5 * hot + 4.0 * near + 4.0 * mine + 3.0 * burns * beat;
+            let r = (RING + 0.7 * WIDER * dial.see + off + lean) * k * (0.86 + 0.14 * up.min(1.0));
+            let (sin, cos) = ember.angle.sin_cos();
+            let (x, y) = (dial.x + r * sin, dial.y - r * cos);
+            let grown = 1.0 + 0.2 * hot + 0.3 * near + 0.45 * mine + burns * (0.3 + 0.6 * beat) + 0.8 * catching;
+            let size = (0.65 + 1.75 * ember.weight.powi(3)) * grown * GRAIN * k;
+            let mut tone = look.embers[ember.kind];
+            tone = tone.mix(RED, (burns * 1.4).min(1.0)).mix(SPARK, catching.min(1.0));
+            let light = light.min(1.0);
+            // Only the larger ones are worth a glow of their own.
+            if ember.weight > 0.62 {
+                ops.push(Op::Dot {
+                    x,
+                    y,
+                    r: size * 3.6,
+                    ink: tone.fade(light * 0.11),
+                });
+            }
+            if ember.weight > 0.35 {
+                ops.push(Op::Dot {
+                    x,
+                    y,
+                    r: size * 1.9,
+                    ink: tone.fade(light * 0.27),
+                });
+            }
+            ops.push(Op::Dot {
+                x,
+                y,
+                r: size,
+                ink: tone.mix(look.ivory, 0.3 * (1.0 - burns)).fade(light),
             });
-            let r = bead * (1.0 + 0.7 * near) * k * grown.min(1.0);
-            ops.push(Op::Fill {
-                at: rect(end.0 - r, end.1 - r, 2.0 * r, 2.0 * r),
-                round: r,
-                ink: ink.mix(look.rim.fade(ink.a), near),
-            });
+        }
+        // Sparks rise from the kinds that have newcomers, and die down with the drift.
+        let shown = live * leave * ((panel.flower - IGNITE) / 0.3).clamp(0.0, 1.0) * (1.0 - picked);
+        let Some(newcomers) = newcomers.filter(|_| shown > 0.01) else {
+            return;
+        };
+        for &(kind, _, sweep) in arcs.iter().filter(|a| newcomers[a.0]).take(3) {
+            let Some(at) = middle(kind) else { continue };
+            for i in 0..14 {
+                let own = (i as f32 * 0.618 + kind as f32 * 0.21).fract();
+                let life = (panel.drift * (0.45 + 0.3 * own) + own * 3.0).fract();
+                let spread = ((i as f32 * 0.414).fract() - 0.5) * sweep.min(0.6);
+                let angle = at + spread + 0.05 * (life * 9.0 + i as f32).sin();
+                let r = (RING + 2.0 + life * 20.0 + 0.7 * WIDER * dial.see) * k;
+                let (sin, cos) = angle.sin_cos();
+                ops.push(Op::Dot {
+                    x: dial.x + r * sin,
+                    y: dial.y - r * cos,
+                    r: ((1.0 - life) * 1.7 + 0.3) * k,
+                    ink: SPARK.fade((1.0 - life) * 0.9 * shown),
+                });
+            }
         }
     }
 
@@ -2411,7 +2545,8 @@ impl Scene {
         if alpha < 0.01 {
             return;
         }
-        let (s, look, k) = (self.scale, &self.look, dial.k);
+        // Everything on it was drawn for a disc of 88.
+        let (s, look, k) = (self.scale, &self.look, dial.k * (DISC / 88.0));
         let tone = look.gems[item.kind as usize];
         let square = |r: f32| rect(dial.x - r, dial.y - r, 2.0 * r, 2.0 * r);
         let peek = self.album.get(&item.path).filter(|_| !item.folder);
@@ -2433,7 +2568,7 @@ impl Scene {
                 width: 6.0 * k,
                 ..dial
             };
-            let tone = |i: usize, _| look.gems[i].fade(alpha);
+            let tone = |i: usize, _| look.embers[i].fade(alpha);
             self.draw_ring(&shares, small, 1.0, tone, &REST, alpha, !done, ops);
             let files = fact.map_or(0, |f| f.totals.files);
             let text = words::number(files);
@@ -2508,17 +2643,19 @@ impl Scene {
                 });
             }
             Some(Peek::Text(lines)) => {
-                let step = 12.4 * k;
-                let top = dial.y - lines.len().min(LINES) as f32 * step / 2.0;
-                for (i, line) in lines.iter().enumerate() {
+                // Small letters, but not so small that they cannot be read.
+                let step = 9.6 * dial.k;
+                let (most, half) = (LINES.min(8), dial.disc * 0.76);
+                let top = dial.y - lines.len().min(most) as f32 * step / 2.0;
+                for (i, line) in lines.iter().take(most).enumerate() {
                     let rtl = line
                         .chars()
                         .find(|c| c.is_alphabetic())
                         .is_some_and(|c| matches!(c, '\u{590}'..='\u{8ff}'));
                     ops.push(Op::Text {
                         text: line.clone(),
-                        at: rect(dial.x - 68.0 * k, top + i as f32 * step, 136.0 * k, step),
-                        size: 9.4 * k,
+                        at: rect(dial.x - half, top + i as f32 * step, 2.0 * half, step),
+                        size: 7.4 * dial.k,
                         face: Face::Code,
                         ink: look.ivory.fade(alpha * (1.0 - i as f32 * 0.05)),
                         side: if rtl { Side::Right } else { Side::Left },
@@ -2575,12 +2712,6 @@ impl Scene {
             (Side::Right, Side::Left)
         };
         let (a, _) = part(1.6);
-        let line = rect(plan.kinds.x, plan.items.y - 6.0 * s, plan.kinds.w, s);
-        ops.push(Op::Fill {
-            at: line,
-            round: 0.0,
-            ink: look.line.fade(a),
-        });
         let Some(inside) = &panel.inside else { return };
         if inside.items.is_empty() {
             let text = if inside.error {
@@ -2605,115 +2736,149 @@ impl Scene {
             let at = rect(plan.items.x, top + panel.glow_at.x * s, plan.items.w, LINE * s);
             ops.push(Op::Fill {
                 at,
-                round: 11.0 * s,
+                round: 10.0 * s,
                 ink: look.hover.fade(panel.glow.x * a),
+            });
+            ops.push(Op::Line {
+                at,
+                round: 10.0 * s,
+                ink: look.gold.fade(panel.glow.x * a * 0.14),
+                width: s,
             });
         }
         let first = (panel.scroll.x / LINE).max(0.0) as usize;
+        let heaviest = inside.items.iter().filter(|i| !i.folder).map(|i| i.size).max();
+        let heaviest = heaviest.unwrap_or(0).max(1) as f32;
         let shown = (plan.items.h / (LINE * s)).ceil() as usize + 1;
-        for (i, item) in inside.items.iter().enumerate().skip(first).take(shown) {
-            let (a, dy) = part(1.7 + (i - first) as f32 * 0.17);
+        // Pictures get a place of their own, and every name the same one beside it.
+        let marked = (0..panel.rows())
+            .filter_map(|row| inside.items.get(panel.item_at(row)?))
+            .any(|i| i.folder || i.kind == Kind::Image);
+        for row_at in first..(first + shown).min(panel.rows()) {
+            let Some(i) = panel.item_at(row_at) else { continue };
+            let item = &inside.items[i];
+            let (a, dy) = part(1.7 + (row_at - first) as f32 * 0.17);
             if a < 0.01 {
                 continue;
             }
             let row = rect(
                 plan.items.x + turn(a),
-                top + i as f32 * LINE * s + dy,
+                top + row_at as f32 * LINE * s + dy,
                 plan.items.w,
                 LINE * s,
             );
-            // On the line of the tiles above, at both ends.
-            let x = row.x + 10.0 * s;
-            let mark = flip(rect(x, row.cy() - 13.0 * s, 26.0 * s, 26.0 * s));
-            if item.folder {
-                // The same ring a folder has in the file manager.
-                let fact = self.brain.fact(&item.path);
-                let done = fact.as_ref().is_some_and(|f| f.done);
-                let mut shares = REST;
-                share_out(&mut shares, fact.as_ref().filter(|f| f.done), 10.0);
-                let dial = Dial {
-                    x: mark.cx(),
-                    y: mark.cy(),
-                    k: 0.0,
-                    ring: 8.0 * s,
-                    width: 3.0 * s,
-                    disc: 0.0,
-                    see: 0.0,
-                };
-                self.draw_ring(&shares, dial, 1.0, |_, ink| ink.fade(a), &REST, a, !done, ops);
+            // On the line of what is above, at both ends.
+            let (x, wide) = (row.x + 10.0 * s, row.w - 20.0 * s);
+            let line = |from: f32, w: f32| flip(rect(x + from, row.y + 3.0 * s, w, 23.0 * s));
+            let pic = if item.folder {
+                None
             } else {
-                // The file itself in small, or a plate of its kind until there is one.
-                let pic = self.album.picture(&item.path);
-                let come = pic.as_ref().map_or(0.0, |(_, age)| (age / FADE).min(1.0));
-                let come = if self.calm && pic.is_some() { 1.0 } else { come };
-                let gem = look.gems[item.kind as usize];
-                if come < 1.0 {
-                    ops.push(Op::Plate {
-                        at: mark,
-                        round: 7.0 * s,
-                        top: gem.mix(NIGHT, 0.36).fade(a),
-                        foot: gem.mix(NIGHT, 0.58).fade(a),
-                    });
-                    ops.push(Op::Text {
-                        text: sign(item.kind).to_string(),
-                        at: mark,
-                        size: 14.0 * s,
-                        face: Face::Icon,
-                        ink: look.ivory.fade(a),
-                        side: Side::Center,
-                    });
-                }
-                if let Some((pic, _)) = pic {
-                    let icon = pic.icon;
-                    ops.push(Op::Image {
-                        pic,
-                        at: mark,
-                        round: if icon { 0.0 } else { 7.0 * s },
-                        alpha: a * come,
-                    });
-                }
-            }
-            let note = if item.folder {
-                match self.brain.fact(&item.path) {
-                    Some(f) if f.done && f.totals.files == 0 => t("فاضي", "Empty").to_string(),
-                    Some(f) if f.done => words::files(f.totals.files),
-                    _ => String::new(),
-                }
-            } else {
-                words::size(item.size)
+                self.album.picture(&item.path)
             };
-            let used = measure.width(&note, 12.0 * s, Face::Plain);
-            // The two buttons take the place of the size.
+            let lead = if marked { 24.0 * s } else { 0.0 };
+            if item.folder {
+                let at = line(0.0, 16.0 * s);
+                self.draw_sign(at, false, look.gold.fade(a), ops);
+            } else if let Some((pic, age)) = pic {
+                let come = if self.calm { 1.0 } else { (age / FADE).min(1.0) };
+                let round = if pic.icon { 0.0 } else { 5.0 * s };
+                let at = flip(rect(x, row.cy() - 11.0 * s, 19.0 * s, 19.0 * s));
+                ops.push(Op::Image {
+                    pic,
+                    at,
+                    round,
+                    alpha: a * come,
+                });
+            } else if marked {
+                ops.push(Op::Text {
+                    text: sign(item.kind).to_string(),
+                    at: line(0.0, 19.0 * s),
+                    size: 13.0 * s,
+                    face: Face::Icon,
+                    ink: look.embers[item.kind as usize].fade(a),
+                    side: Side::Center,
+                });
+            }
+            // The two buttons take the place of the ending and the size.
             let keys = if self.buttons(panel, plan, i).is_some() {
                 panel.glow.x.clamp(0.0, 1.0)
             } else {
                 0.0
             };
-            let taken = if keys > 0.5 { 64.0 * s } else { used };
-            let room = row.w - 72.0 * s - taken;
-            let text = in_order(fit(&item.name, 13.0 * s, Face::Plain, room, measure));
-            let at = rect(x + 36.0 * s, row.y, room, row.h);
+            let (ending_w, size_w) = (36.0 * s, 54.0 * s);
+            let room = wide - lead - ending_w - size_w - 8.0 * s;
+            let letters = item.ext.chars().count();
+            let written = !item.folder && (1..=5).contains(&letters);
+            // A program keeps its whole name: a second ending in it is a warning.
+            let name = match item.name.rsplit_once('.') {
+                Some((stem, _)) if written && item.kind != Kind::Program && !stem.is_empty() => stem,
+                _ => &item.name,
+            };
             ops.push(Op::Text {
-                text,
-                at: flip(at),
-                size: 13.0 * s,
+                text: in_order(fit(name, 12.0 * s, Face::Plain, room, measure)),
+                at: line(lead, room),
+                size: 12.0 * s,
                 face: Face::Plain,
                 ink: look.ink.fade(a),
                 side: start,
             });
-            let at = rect(row.right() - 10.0 * s - used - 2.0 * s, row.y, used + 2.0 * s, row.h);
+            if item.folder {
+                let note = match self.brain.fact(&item.path) {
+                    Some(f) if f.done && f.totals.files == 0 => t("فاضي", "Empty").to_string(),
+                    Some(f) if f.done => words::files(f.totals.files),
+                    _ => String::new(),
+                };
+                ops.push(Op::Text {
+                    text: note,
+                    at: line(wide - ending_w - size_w, ending_w + size_w),
+                    size: 11.0 * s,
+                    face: Face::Plain,
+                    ink: look.ink2.fade(a),
+                    side: end,
+                });
+                continue;
+            }
+            let tone = look.embers[item.kind as usize];
+            let kept = a * (1.0 - keys);
+            let (text, size, face) = if written {
+                let size = if letters > 4 { 8.0 } else { 9.0 };
+                (item.ext.to_uppercase(), size, Face::Bold)
+            } else {
+                (sign(item.kind).to_string(), 12.0, Face::Icon)
+            };
             ops.push(Op::Text {
-                text: note,
-                at: flip(at),
-                size: 12.0 * s,
+                text,
+                at: line(wide - ending_w - size_w, ending_w),
+                size: size * s,
+                face,
+                ink: tone.fade(kept),
+                side: Side::Center,
+            });
+            ops.push(Op::Text {
+                text: words::size(item.size),
+                at: line(wide - size_w, size_w),
+                size: 11.0 * s,
                 face: Face::Plain,
-                ink: look.ink2.fade(a * (1.0 - keys)),
+                ink: look.ink.fade(kept * 0.85),
                 side: end,
+            });
+            // How much it weighs beside the heaviest one here.
+            let track = rect(x, row.y + 28.0 * s, wide, 2.0 * s);
+            ops.push(Op::Fill {
+                at: flip(track),
+                round: s,
+                ink: look.ivory.fade(a * 0.05),
+            });
+            let full = (wide * item.size as f32 / heaviest).max(4.0 * s);
+            ops.push(Op::Fill {
+                at: flip(rect(track.x, track.y, full, track.h)),
+                round: s,
+                ink: tone.fade(a * 0.9),
             });
         }
         // More above or below: the rows sink into the page instead of being cut.
         let (above, below) = (panel.scroll.x, self.most(panel) - panel.scroll.x);
-        let (page, soft) = (look.surface.fade(a), 22.0 * s);
+        let (page, soft) = (LOW.mix(HIGH, 0.2).fade(a), 22.0 * s);
         for (more, y, down) in [(above, plan.items.y, false), (below, plan.items.bottom() - soft, true)] {
             let page = page.fade(more / 20.0);
             let (top, foot) = if down {
@@ -2737,10 +2902,15 @@ impl Scene {
                 let near = panel.over == Some(spot);
                 ops.push(Op::Fill {
                     at,
-                    round: 8.0 * s,
-                    ink: look.surface.mix(look.ink, if near { 0.24 } else { 0.12 }).fade(a),
+                    round: 7.0 * s,
+                    ink: look.gold.fade(a * if near { 0.28 } else { 0.12 }),
                 });
-                self.draw_sign(at, here, if near { look.ink } else { look.ink2 }.fade(a), ops);
+                self.draw_sign(
+                    at,
+                    here,
+                    look.gold.mix(look.ivory, if near { 0.7 } else { 0.2 }).fade(a),
+                    ops,
+                );
             }
         }
         if let Some(bar) = self.bar(panel, plan) {
@@ -2794,30 +2964,51 @@ impl Panel {
         }
     }
 
+    /// How many rows the list has.
+    fn rows(&self) -> usize {
+        let many = self.inside.as_ref().map_or(0, |l| l.items.len());
+        if self.all {
+            many
+        } else {
+            many.min(self.peeked.len())
+        }
+    }
+
+    /// The place in the list of what a row shows.
+    fn item_at(&self, row: usize) -> Option<usize> {
+        if row >= self.rows() {
+            return None;
+        }
+        if self.all || self.rows() <= 1 {
+            Some(row)
+        } else if self.inside.as_ref()?.items.len() <= PEEKED {
+            // All of them fit, in their own order.
+            Some(row)
+        } else {
+            self.peeked.get(row).copied()
+        }
+    }
+
+    fn row_of(&self, item: usize) -> Option<usize> {
+        (0..self.rows()).find(|&row| self.item_at(row) == Some(item))
+    }
+
     /// There is something to go back to.
     fn deep(&self) -> bool {
         self.trail.len() > 1 || self.pick.is_some()
     }
 
-    /// The marks and the rows make way for others.
+    /// The rows make way for others.
     fn clear(&mut self) {
-        self.leaving = self.inside.take().map(|i| {
-            (
-                i,
-                Spring {
-                    x: 1.0,
-                    v: 0.0,
-                    to: 0.0,
-                },
-            )
-        });
+        self.inside = None;
         self.source = None;
         (self.scroll, self.deal) = (Spring::at(0.0), BEGIN);
-        (self.bloom, self.focus, self.held) = (0.0, None, None);
+        (self.focus, self.held) = (None, None);
         (self.pinned, self.drag) = (None, None);
         self.shots.clear();
         self.lens = Spring::at(0.0);
         self.glow.to = 0.0;
+        self.peeked.clear();
     }
 
     /// Other contents from here on. `turn` says which way they come in.
@@ -2826,6 +3017,8 @@ impl Panel {
         self.turn = turn;
         (self.fresh, self.over) = (BEGIN, None);
         (self.pick, self.ending) = (None, None);
+        (self.newcomers, self.hunting) = (None, false);
+        self.flower = 0.0;
     }
 }
 
@@ -2927,40 +3120,6 @@ fn sign(kind: Kind) -> char {
         Kind::Program => '\u{e426}',
         Kind::Other => '\u{e4b3}',
     }
-}
-
-struct Leaf {
-    kind: usize,
-    from: f32,
-    sweep: f32,
-    /// How much of its height it has.
-    grown: f32,
-}
-
-/// Every kind fills its piece of the ring with petals of about the same width.
-/// While shares move, their number moves with them: the last one grows or shrinks.
-fn petals(shares: &Shares) -> Vec<Leaf> {
-    let mut out = Vec::with_capacity(CROWN as usize + 9);
-    for (kind, start, size) in arcs(shares, 0.0, PIECE) {
-        let share = shares[kind];
-        let many = if share.to > 0.0005 {
-            (share.to * CROWN).round().max(1.0) * share.x / share.to
-        } else {
-            share.x * CROWN
-        };
-        let each = size / many.max(1.0);
-        for i in 0..(many - 0.02).ceil().max(1.0) as usize {
-            let part = (many - i as f32).clamp(0.0, 1.0);
-            let sweep = if many < 1.0 { size } else { each * part };
-            out.push(Leaf {
-                kind,
-                from: start + each * i as f32,
-                sweep,
-                grown: (part * (sweep * CROWN / TAU).min(1.0)).sqrt(),
-            });
-        }
-    }
-    out
 }
 
 /// Kind, start and length of every piece of a ring. None is shorter than `least`,
@@ -3098,6 +3257,7 @@ mod tests {
             ivory: ink,
             enamel: ink,
             gems: [ink; 9],
+            embers: [ink; 9],
         };
         let mut scene = Scene::new(
             Brain::new(crate::visits::Visits::open(None), || ()),
@@ -3274,7 +3434,7 @@ mod tests {
         settle(&mut scene);
         let focus = |scene: &Scene| scene.panel.as_ref().unwrap().focus;
         for (turn, item) in [(0.0, 0), (0.25, 1), (0.5, 2), (0.74, 3), (0.99, 0)] {
-            scene.point(on_dial(&scene, turn, 130.0));
+            scene.point(on_dial(&scene, turn, 86.0));
             assert_eq!(focus(&scene), Some(item), "at {turn}");
             settle(&mut scene);
         }
@@ -3282,7 +3442,7 @@ mod tests {
         assert!((scene.panel.as_ref().unwrap().needle.x - TAU).abs() < 0.01);
 
         // The first lines of the file are there to be drawn.
-        scene.point(on_dial(&scene, 0.25, 130.0));
+        scene.point(on_dial(&scene, 0.25, 86.0));
         settle(&mut scene);
         let mut ops = Vec::new();
         scene.draw(&mut ops, &mut Fake);
@@ -3327,29 +3487,18 @@ mod tests {
     }
 
     #[test]
-    fn petals_fill_the_ring_while_shares_move() {
-        let mut shares = REST;
-        for (kind, share) in [(0, 0.09), (1, 0.34), (3, 0.555), (4, 0.015)] {
-            shares[kind] = Spring::at(share);
-        }
-        let full = |shares: &Shares| {
-            let petals = petals(shares);
-            let length: f32 = petals.iter().map(|p| p.sweep).sum();
-            assert!((length - TAU).abs() < 0.05, "{length}");
-            assert!(petals.iter().all(|p| p.grown > 0.0 && p.grown <= 1.0));
-            petals.len()
-        };
-        let many = full(&shares);
-        assert!((27..=31).contains(&many), "{many}");
-        for kind in [0, 1, 3, 4] {
-            assert!(petals(&shares).iter().any(|p| p.kind == kind && p.grown > 0.8));
-        }
-        // On the way to a single kind there are never sudden gaps.
-        for _ in 0..200 {
-            share_to(&mut shares, |i| if i == 3 { 1.0 } else { 0.0 }, 0.005);
-            full(&shares);
-        }
-        assert_eq!(petals(&shares).len(), CROWN as usize);
+    fn the_embers_drift_for_a_while_and_then_rest() {
+        let temp = Temp::new("drift", &["و/a.jpg", "و/b.mp4"]);
+        let mut scene = scene();
+        scene.see(temp.view(&["و"], None), 0.0, &mut Fake);
+        settle(&mut scene);
+        scene.see(temp.view(&["و"], Some("و")), 0.01, &mut Fake);
+        settle(&mut scene);
+        assert!(scene.drifting(), "an open panel lives");
+        (0..400).for_each(|_| scene.tick(0.05));
+        assert!(!scene.drifting(), "and costs nothing once nobody touches it");
+        scene.close();
+        assert!(!scene.drifting());
     }
 
     #[test]
@@ -3376,7 +3525,7 @@ mod tests {
                 kinds += matches!(first, Some(Spot::Kind(_))) as u32;
             }
         }
-        assert!(kinds > 20, "the petals can be pointed at");
+        assert!(kinds > 20, "the ring can be pointed at");
     }
 
     #[test]
@@ -3426,6 +3575,9 @@ mod tests {
         settle(&mut scene);
         let to = |scene: &Scene| scene.panel.as_ref().unwrap().scroll.to;
         let plan = |scene: &Scene| scene.plan(scene.panel.as_ref().unwrap());
+        let all = plan(&scene).more.unwrap();
+        scene.click(all.cx(), all.cy(), false);
+        settle(&mut scene);
         let items = plan(&scene).items;
         scene.point(Some((items.cx(), items.cy())));
         scene.wheel(-1.0);
@@ -3442,7 +3594,7 @@ mod tests {
         assert_eq!(to(&scene), 0.0);
 
         // On the dial, parts of a notch wait until there is a whole one.
-        scene.point(on_dial(&scene, 0.0, 130.0));
+        scene.point(on_dial(&scene, 0.0, 86.0));
         for _ in 0..3 {
             scene.wheel(-0.3);
             assert_eq!(scene.panel.as_ref().unwrap().focus, Some(0));
@@ -3480,6 +3632,36 @@ mod tests {
     }
 
     #[test]
+    fn the_three_heaviest_come_first_and_the_rest_on_request() {
+        let temp = Temp::new("heavy", &["ث/a.txt", "ث/b.txt", "ث/c.txt", "ث/d.txt", "ث/داخل/e.txt"]);
+        for (name, bytes) in [("b.txt", 900), ("d.txt", 500), ("c.txt", 100)] {
+            fs::write(temp.0.join("ث").join(name), vec![b'x'; bytes]).unwrap();
+        }
+        let mut scene = scene();
+        scene.see(temp.view(&["ث"], None), 0.0, &mut Fake);
+        settle(&mut scene);
+        scene.see(temp.view(&["ث"], Some("ث")), 0.01, &mut Fake);
+        settle(&mut scene);
+        let rows = |scene: &Scene| {
+            let panel = scene.panel.as_ref().unwrap();
+            let items = &panel.inside.as_ref().unwrap().items;
+            (0..panel.rows())
+                .map(|row| items[panel.item_at(row).unwrap()].name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rows(&scene), ["b.txt", "d.txt", "c.txt"]);
+
+        let all = scene.plan(scene.panel.as_ref().unwrap()).more.unwrap();
+        scene.click(all.cx(), all.cy(), false);
+        settle(&mut scene);
+        assert_eq!(rows(&scene), ["داخل", "a.txt", "b.txt", "c.txt", "d.txt"]);
+        let all = scene.plan(scene.panel.as_ref().unwrap()).more.unwrap();
+        scene.click(all.cx(), all.cy(), false);
+        settle(&mut scene);
+        assert_eq!(rows(&scene).len(), 3);
+    }
+
+    #[test]
     fn choosing_a_kind_shows_all_of_its_files_and_their_endings() {
         let temp = Temp::new(
             "kinds",
@@ -3500,12 +3682,13 @@ mod tests {
         assert_eq!(scene.panel.as_ref().unwrap().count, 3.0);
         assert_eq!(names(&scene).len(), 4);
 
-        // Chosen, its files come from every folder below, largest first, and its piece is the ring.
+        // Chosen, its files come from every folder below, largest first, and its piece swells.
         scene.click(at.0, at.1, false);
         settle(&mut scene);
         assert_eq!(names(&scene), ["d.ai", "a.psd", "c.psd"]);
         let panel = scene.panel.as_ref().unwrap();
-        assert_eq!(arcs(&panel.shares, 0.1, PIECE), [(Kind::Design as usize, 0.0, TAU)]);
+        assert_eq!(arcs(&panel.shares, 0.1, PIECE).len(), 3, "the others stay beside it");
+        assert_eq!(panel.chosen[Kind::Design as usize].x, 1.0);
         let chips = scene.endings(panel, &scene.plan(panel));
         let exts: Vec<_> = scene.exts(panel).iter().map(|e| (e.ext.clone(), e.count)).collect();
         assert_eq!(exts, [("psd".to_string(), 2), ("ai".to_string(), 1)]);
@@ -3552,7 +3735,7 @@ mod tests {
         fs::write(temp.0.join("م/جديد.psd"), "x").unwrap();
         scene.see(temp.view(&["م"], None), 0.0, &mut Fake);
         settle(&mut scene);
-        let words = |scene: &Scene| {
+        let words = |scene: &mut Scene| {
             let mut ops = Vec::new();
             scene.draw(&mut ops, &mut Fake);
             let text = |op: Op| match op {
@@ -3561,7 +3744,8 @@ mod tests {
             };
             ops.into_iter().filter_map(text).collect::<Vec<_>>()
         };
-        assert!(words(&scene).contains(&"\u{200e}+2".to_string()), "{:?}", words(&scene));
+        let first = words(&mut scene);
+        assert!(first.contains(&"\u{200e}+2".to_string()), "{first:?}");
 
         scene.see(temp.view(&["م"], Some("م")), 0.01, &mut Fake);
         settle(&mut scene);
@@ -3595,7 +3779,7 @@ mod tests {
         settle(&mut scene);
         scene.see(temp.view(&["م"], None), 0.01, &mut Fake);
         settle(&mut scene);
-        let after = words(&scene);
+        let after = words(&mut scene);
         assert!(!after.iter().any(|w| w.contains('+')), "{after:?}");
         assert!(after.contains(&about_sign(Sign::Poses).2.to_string()));
     }
@@ -3673,7 +3857,7 @@ mod tests {
         let mut scene = scene();
         scene.see(temp.view(&["a"], None), 0.0, &mut Fake);
         settle(&mut scene);
-        let said = |scene: &Scene| {
+        let said = |scene: &mut Scene| {
             let mut ops = Vec::new();
             scene.draw(&mut ops, &mut Fake);
             let text = |op: &Op| match op {
@@ -3684,12 +3868,12 @@ mod tests {
         };
         scene.point(Some((300.0, 215.0)));
         scene.tick(0.05);
-        assert_eq!(said(&scene), ["3"], "passing by stays quiet");
+        assert_eq!(said(&mut scene), ["3"], "passing by stays quiet");
         settle(&mut scene);
-        assert_eq!(said(&scene).len(), 3);
-        assert!(said(&scene).iter().any(|t| t.ends_with(" 2")));
+        assert_eq!(said(&mut scene).len(), 3);
+        assert!(said(&mut scene).iter().any(|t| t.ends_with(" 2")));
         scene.point(Some((300.0, 600.0)));
         settle(&mut scene);
-        assert_eq!(said(&scene), ["3"]);
+        assert_eq!(said(&mut scene), ["3"]);
     }
 }

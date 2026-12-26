@@ -1,5 +1,6 @@
-// The heaps of coals from the program, alive on the page. `HOLDS` has every file of
-// a sample folder: [name, folder, size in KB, days since it changed, kind].
+// The halo of the program, alive on the page: the same embers, arcs and beads as
+// in the window (app/src/halo.rs). `HOLDS` has every file of a sample folder:
+// [name, folder, size in KB, days since it changed, kind].
 (() => {
   const ar = document.documentElement.lang === "ar";
   const live = document.querySelector(".live");
@@ -10,9 +11,10 @@
   const NAMES = ar
     ? [["هذا الأسبوع", "أسبوع"], ["هذا الشهر", "شهر"], ["3 أشهر", "3 أشهر"], ["6 أشهر", "6 أشهر"], ["سنة", "سنة"], ["سنتان", "سنتان"], ["أقدم", "أقدم"]]
     : [["This week", "Week"], ["This month", "Month"], ["3 months", "3 mo"], ["6 months", "6 mo"], ["A year", "1 yr"], ["2 years", "2 yrs"], ["Older", "Older"]];
-  const KINDS = ar ? ["صور", "فيديو", "صوت", "تصميم", "مستندات", "أكواد", "ملفات مضغوطة"] : ["Images", "Video", "Audio", "Design", "Documents", "Code", "Archives"];
-  const TINTS = ["#4d8bce", "#ae5a2a", "#1a9883", "#c19438", "#b36681", "#72b06b", "#8368aa"];
-  const HEAT = [["#ffedb8", "#ff9a45"], ["#ffd083", "#f5733a"], ["#ffa75c", "#dc4c3a"], ["#f47a4b", "#b0333f"], ["#b94a47", "#74273a"], ["#7a5058", "#4b313b"], ["#6d6469", "#45404a"]];
+  const KINDS = ar ? ["صور", "فيديو", "صوت", "تصميم وخطوط", "مستندات", "أكواد", "ملفات مضغوطة"] : ["Images", "Video", "Audio", "Design & fonts", "Documents", "Code", "Archives"];
+  const TINTS = ["#ff8f55", "#d43f69", "#9b6fd8", "#ffc46b", "#a9489a", "#f0b394", "#ef5a46"];
+  const HEAT = ["#ffc46b", "#ffa15a", "#f0774c", "#d25049", "#9c4050", "#76525c", "#655c63"];
+  const [INK, BRIGHT, DIM, IDLE, ASH] = ["#f6e9e2", "#fff1e4", "#b7959c", "#ff8f55", "#b9a7b0"];
 
   const size = (kb) => {
     let unit = 0;
@@ -20,12 +22,20 @@
     while (n >= 1000 && unit < 2) { n /= 1024; unit++; }
     return `${n < 10 && unit ? n.toFixed(1) : Math.round(n)} ${["KB", "MB", "GB"][unit]}`;
   };
+  const number = (n) => n.toLocaleString("en-US");
   const count = (n) => {
-    if (!ar) return `${n} ${n === 1 ? "file" : "files"}`;
+    if (!ar) return `${number(n)} ${n === 1 ? "file" : "files"}`;
     if (n === 1) return "ملف واحد";
     if (n === 2) return "ملفان";
     const last = n % 100;
-    return `${n} ${last >= 3 && last <= 10 ? "ملفات" : last >= 11 ? "ملفًا" : "ملف"}`;
+    return `${number(n)} ${last >= 3 && last <= 10 ? "ملفات" : last >= 11 ? "ملفًا" : "ملف"}`;
+  };
+  // The word under the number in the middle.
+  const noun = (n) => {
+    if (!ar) return n === 1 ? "file" : "files";
+    if (n === 2) return "ملفين";
+    const last = n % 100;
+    return n === 0 || (last >= 3 && last <= 10) ? "ملفات" : "ملف";
   };
   const ago = (days) => {
     const [n, unit] = days < 30 ? [days, 0] : days < 365 ? [Math.floor(days / 30.5), 1] : [Math.floor(days / 365), 2];
@@ -40,25 +50,27 @@
 
   const files = HOLDS.files.map(([name, folder, kb, days, kind]) => ({ name, folder: HOLDS.folders[folder], kb, days, kind, age: ageOf(days) }));
   const sum = (some) => some.reduce((all, f) => all + f.kb, 0);
-  const all = sum(files);
   let picked = new Set();
   let kind = null;
+  let rows = [];
 
-  // ---- the words around the coals
+  // ---- the words around the ring
   const make = (tag, text, name) => {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
     if (name) el.className = name;
     return el;
   };
+  const heap = NAMES.map((_, age) => sum(files.filter((f) => f.age === age)));
   const heaps = NAMES.map(([long, short], age) => {
     const button = make("button");
     button.type = "button";
-    const weight = make("bdi", size(sum(files.filter((f) => f.age === age))));
+    button.style.setProperty("--heat", HEAT[age]);
+    // A thread of embers, as long as this age is beside the heaviest one.
+    button.style.setProperty("--part", heap[age] ? Math.max(0.06, heap[age] / Math.max(...heap)) : 0);
+    const weight = make("bdi", size(heap[age]));
     button.append(make("span", long, "long"), make("span", short, "short"), weight);
     button.addEventListener("click", () => pick(picked.size === 1 && picked.has(age) ? [] : [age]));
-    button.addEventListener("pointerenter", () => { hover = age; wake(); });
-    button.addEventListener("pointerleave", () => { hover = null; wake(); });
     ages.append(button);
     return button;
   });
@@ -66,10 +78,10 @@
 
   function pick(some, of = kind) {
     picked = new Set(some);
-    // A kind that is not in the heap would leave an empty list.
+    // A kind that has nothing in these ages would leave an empty list.
     kind = files.some((f) => f.kind === of && (!picked.size || picked.has(f.age))) ? of : null;
     tell();
-    wake();
+    aim();
   }
 
   function tell() {
@@ -94,7 +106,7 @@
 
     told.textContent = `${count(shown.length)}${ar ? "، " : ", "}`;
     told.append(make("bdi", size(sum(shown))));
-    list.replaceChildren(...shown.slice(0, 7).map((f, i) => {
+    rows = shown.slice(0, 8).map((f, i) => {
       const row = make("li");
       row.style.setProperty("--i", i);
       const end = make("span", f.name.split(".").pop().toUpperCase().slice(0, 4), "end");
@@ -108,204 +120,361 @@
       weight.append(make("bdi", size(f.kb)));
       row.append(end, name, make("small", ago(f.days), "ago"), weight);
       return row;
-    }));
+    });
+    list.replaceChildren(...rows);
   }
 
-  // ---- the coals themselves
-  const chance = (a, b, c) => {
-    let x = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791) ^ 0x9e3779b9;
-    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
-    x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
-    return ((x ^ (x >>> 15)) & 0xffff) / 65535;
-  };
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const css = (c, a = 1) => `rgb(${c.map(Math.round).join(" ")} / ${a})`;
-  const heat = HEAT.map((pair) => pair.map(rgb));
-  const LIVE = ["#fff4d2", "#ffae55"].map(rgb);
+  // ---- what the halo is asked to show
+  const TAU = Math.PI * 2;
+  const TOP = -TAU / 4;
+  const GAP = 0.07;
+  const LEAST = 0.085;
+  const SETTLE = 1.1;
 
-  // The same order as in the program: from the middle outwards and up, and each
-  // coal rests on the two below it, so none ever moves for a later one.
-  const STEEP = 1.25;
-  // Fewer and larger coals where there is little room.
-  const TOTAL = matchMedia("(max-width: 640px)").matches ? 90 : 200;
-  const PLACES = (() => {
-    const SIDE = 14;
-    const places = [];
-    let below = [];
-    for (let row = 0; row < 20; row++) {
-      const turns = [];
-      for (let column = -SIDE; column <= SIDE; column++) {
-        const i = column + SIDE;
-        const x = column + 0.5 * (row % 2);
-        const own = row * 0.866 + Math.abs(x) * STEEP + chance(places.length, 3, 9) * 1.5;
-        const other = row % 2 ? i + 1 : i - 1;
-        const turn = row ? Math.max(own, Math.max(below[i], below[other] ?? Infinity) + 0.01) : own;
-        turns.push(turn);
-        places.push({ turn, x, y: 0.46 + row * 0.866 });
+  function sceneNow() {
+    const asked = (f) => !picked.size || picked.has(f.age);
+    const all = KINDS.map((_, k) => {
+      const of = files.filter((f) => f.kind === k);
+      const some = of.filter(asked);
+      return { kind: k, n: of.length, kb: sum(of), files: some.length, size: sum(some) };
+    }).filter((a) => a.n).sort((a, b) => b.kb - a.kb || b.n - a.n);
+    const bytes = all.reduce((t, a) => t + a.kb, 0);
+    const part = (a) => Math.max(a.kb / bytes, LEAST);
+    const whole = all.reduce((t, a) => t + part(a), 0);
+    const gap = all.length > 1 ? GAP : 0;
+    let at = TOP;
+    const arcs = all.map((a) => {
+      const share = part(a) / whole;
+      const arc = { ...a, share, from: at + gap / 2, sweep: share * TAU - gap, kept: !picked.size ? 1 : a.size / a.kb };
+      at += share * TAU;
+      return arc;
+    });
+    const beads = kind === null ? [] : files.filter((f) => f.kind === kind && asked(f)).slice(0, 8);
+    return {
+      arcs,
+      beads,
+      chosen: kind,
+      old: picked.size === 2 && picked.has(5) && picked.has(6),
+      picking: picked.size > 0,
+      files: all.reduce((t, a) => t + a.files, 0),
+      size: all.reduce((t, a) => t + a.size, 0),
+    };
+  }
+
+  // ---- the embers, the same ones every time
+  const phone = matchMedia("(max-width: 640px)").matches;
+  const EMBERS = phone ? 600 : 1000;
+  let seed = 11;
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const embers = Array.from({ length: EMBERS }, (_, i) => ({
+    place: (i + 0.5) / EMBERS,
+    start: chance(),
+    across: (chance() + chance() + chance() - 1.5) / 1.5,
+    weight: chance(),
+    phase: chance() * TAU,
+    speed: 0.006 + chance() * 0.012,
+    lag: 0.07 + chance() * 0.2,
+    rank: chance(),
+    along: 0, x: 0, y: 0, light: 0, wide: 0, color: IDLE,
+  }));
+  const hot = KINDS.map(() => 0);
+  let scene = sceneNow();
+  let over = null;
+  let [time, since, shownCount] = [0, 0, 0];
+
+  const toldArc = () => {
+    const k = scene.chosen ?? (over?.kind ?? null);
+    return k === null ? undefined : scene.arcs.find((a) => a.kind === k);
+  };
+  const goal = () => toldArc()?.files ?? scene.files;
+
+  function advance(dt, jump) {
+    const ease = (t) => (jump ? 1 : 1 - Math.exp(-dt / t));
+    const to = goal();
+    shownCount += (to - shownCount) * ease(0.1);
+    if (Math.abs(to - shownCount) < 0.6) shownCount = to;
+    hot.forEach((h, k) => { hot[k] = h + ((scene.chosen === null && over?.kind === k ? 1 : 0) - h) * ease(0.11); });
+    const pointed = scene.chosen === null ? over?.kind ?? null : null;
+    let [a, passed] = [0, 0];
+    for (const e of embers) {
+      while (a + 1 < scene.arcs.length && e.place > passed + scene.arcs[a].share) passed += scene.arcs[a++].share;
+      const along = (e.start + time * e.speed) % 1;
+      const cameRound = along < e.along;
+      e.along = along;
+      // Faint at both ends of its arc, so that it can start over unseen.
+      const ends = Math.min(1, Math.min(along, 1 - along) * 9);
+      let far = 1 + e.across * 0.16 + Math.sin(time * 0.9 + e.phase) * 0.014;
+      let light = 0.34 + e.weight * 0.5;
+      let wide = (5 + e.weight ** 3 * 19) / 215;
+      const here = scene.arcs[a];
+      let turn = here.from + along * here.sweep;
+      let color = TINTS[here.kind];
+      light *= ends;
+      far += hot[here.kind] * 0.065;
+      light *= 1 + hot[here.kind] * 0.55;
+      wide *= 1 + hot[here.kind] * 0.18;
+      if (pointed !== null && pointed !== here.kind) light *= 0.42;
+      if (scene.chosen === here.kind) {
+        turn = TOP + ((e.place - passed) / here.share + time * e.speed * 0.5) * TAU;
+        far = 1 + e.across * 0.074;
+        light = 0.2 + e.weight * 0.34;
+        wide *= 0.8;
+      } else if (scene.chosen !== null) {
+        far = 1.9 + e.weight * 0.4;
+        light = 0;
+      } else if (scene.old && e.rank < here.kept) {
+        far = 1.27 + e.across * 0.04;
+        color = ASH;
+        light = 0.55 * ends;
+        wide *= 0.82;
+      } else if (scene.old) light *= 0.24;
+      else if (scene.picking && e.rank >= here.kept) light *= 0.14;
+      const [x, y] = [Math.cos(turn) * far, Math.sin(turn) * far];
+      const near = ease(e.lag);
+      if (cameRound && since >= SETTLE) [e.x, e.y, e.light] = [x, y, 0];
+      else {
+        e.x += (x - e.x) * near;
+        e.y += (y - e.y) * near;
+        e.light += (light - e.light) * near;
       }
-      below = turns;
+      e.wide = wide;
+      e.color = color;
     }
-    return places.filter((p) => p.turn < Infinity).sort((a, b) => a.turn - b.turn);
-  })();
+  }
 
-  const coals = NAMES.map((_, age) => { const kb = sum(files.filter((f) => f.age === age)); return kb ? Math.max(1, Math.round((kb / all) * TOTAL)) : 0; });
-  const lit = () => coals.map((_, age) => {
-    if (kind === null) return 1;
-    const here = files.filter((f) => f.age === age);
-    return sum(here.filter((f) => f.kind === kind)) / (sum(here) || 1);
-  });
-  const now = { coals: coals.map(() => 0), strong: coals.map(() => 1), lit: coals.map(() => 1), warm: coals.map(() => 0), blow: 0 };
-  let [seen, hover, running, last] = [false, null, false, 0];
-  const at = { x: 0, y: 0, on: false };
-  let sparks = [];
+  // ---- where everything stands
   const pen = canvas.getContext("2d");
-
-  const slotOf = (age) => (ar ? AGES - 1 - age : age);
-  // The heaps stand on the columns of the buttons under them, wherever those are.
-  let room = { pad: 0, gap: 0, foot: 0, wide: 1 };
-  const measure = () => {
-    const style = getComputedStyle(ages);
-    const [pad, gap] = [parseFloat(style.paddingLeft), parseFloat(style.columnGap)];
-    room = { pad, gap, foot: ages.offsetHeight, wide: (canvas.clientWidth - 2 * pad - (AGES - 1) * gap) / AGES };
+  let [width, height] = [1, 1];
+  const layout = () => {
+    const narrow = width < 560;
+    const r = narrow ? Math.min(width * 0.36, height * 0.38) : Math.min(230, Math.max(60, Math.min((width / 2 - 74) / 1.55, (height / 2 - 22) / 1.47)));
+    return { x: width / 2, y: height / 2, r, narrow };
   };
-  const middle = (age) => room.pad + slotOf(age) * (room.wide + room.gap) + room.wide / 2;
+  const at = (l, turn, wide, tall) => ({ x: l.x + Math.cos(turn) * wide, y: l.y + Math.sin(turn) * tall });
+
+  // The names of the kinds, moved apart where their arcs are short and close.
+  function names(l) {
+    if (l.narrow) return [];
+    let wide = Math.max(l.r * 1.55, l.r + 80);
+    let tall = Math.max(l.r * 1.36, l.r + 30);
+    if (scene.old) [wide, tall] = [wide * 1.1, tall * 1.08];
+    const all = scene.arcs.filter((a) => a.files).map((a) => ({ arc: a, ...at(l, a.from + a.sweep / 2, wide, tall) }));
+    for (const right of [false, true]) {
+      const side = all.filter((n) => (n.x >= l.x) === right).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < side.length; i++) {
+        const [above, below] = [side[i - 1], side[i]];
+        if (below.y - above.y < 38 && Math.abs(below.x - above.x) < 110) below.y = above.y + 38;
+      }
+    }
+    return all;
+  }
+  const bead = (l, i) => {
+    const turn = TOP + (i / Math.max(1, scene.beads.length)) * TAU;
+    return { turn, ...at(l, turn, l.r, l.r), size: (8 + 16 * Math.sqrt(scene.beads[i].kb / scene.beads[0].kb)) * Math.min(1.1, Math.max(0.6, l.r / 215)) };
+  };
+  function under(l, x, y) {
+    const far = Math.hypot(x - l.x, y - l.y);
+    if (scene.chosen !== null) {
+      const i = scene.beads.findIndex((_, i) => { const b = bead(l, i); return Math.hypot(b.x - x, b.y - y) < b.size + 10; });
+      if (i >= 0) return { bead: i };
+      return far < l.r * 0.62 ? { centre: true } : null;
+    }
+    const named = names(l).find((n) => Math.abs(x - n.x) < 62 && Math.abs(y - n.y) < 20);
+    if (named) return { kind: named.arc.kind };
+    if (far < l.r * 0.72 || far > l.r * 1.22) return null;
+    const turn = (((Math.atan2(y - l.y, x - l.x) - TOP) % TAU) + TAU) % TAU;
+    const arc = scene.arcs.filter((a) => a.files).find((a) => { const from = a.from - GAP / 2 - TOP; return turn >= from && turn < from + a.share * TAU; });
+    return arc ? { kind: arc.kind } : null;
+  }
+
+  // ---- drawing
+  const circle = (x, y, r) => { pen.moveTo(x + r, y); pen.arc(x, y, r, 0, TAU); };
+  const fill = (x, y, r, colour, alpha = 1) => {
+    pen.globalAlpha = alpha;
+    pen.fillStyle = colour;
+    pen.beginPath();
+    circle(x, y, r);
+    pen.fill();
+    pen.globalAlpha = 1;
+  };
+  const write = (words, x, y, px, colour, bold, alpha = 1) => {
+    pen.globalAlpha = alpha;
+    pen.fillStyle = colour;
+    pen.font = `${bold ? 600 : 400} ${px}px Plex, "Segoe UI", sans-serif`;
+    // Numbers read from the left, and a name takes the way of its first letter.
+    pen.direction = /^[^A-Za-z\d]*[\u0600-\u06ff]/.test(words) ? "rtl" : "ltr";
+    pen.fillText(words, x, y);
+    pen.globalAlpha = 1;
+  };
+  const short = (words, most) => (words.length > most ? `${words.slice(0, most - 1)}…` : words);
+  const lift = (hex) => `rgb(${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * 0.34); }).join(" ")})`;
+  const lifted = new Map([...TINTS, IDLE, ASH].map((c) => [c, lift(c)]));
+
+  // Embers of one colour and brightness are filled together, as one shape.
+  function drawEmbers(l) {
+    const lots = new Map();
+    for (const e of embers) {
+      const light = Math.min(1, e.light * 1.45);
+      if (light < 0.03) continue;
+      const level = Math.ceil(light * 5);
+      const key = `${level}${e.color}`;
+      let lot = lots.get(key);
+      if (!lot) lots.set(key, (lot = { level, color: e.color, parts: [[], [], []] }));
+      const [x, y, wide] = [l.x + e.x * l.r, l.y + e.y * l.r, e.wide * l.r];
+      if (wide > 8) lot.parts[0].push(x, y, wide * 0.44);
+      if (wide > 4.5) lot.parts[1].push(x, y, wide * 0.26);
+      lot.parts[2].push(x, y, Math.max(0.9, wide * 0.14));
+    }
+    for (const { level, color, parts } of [...lots.values()].sort((a, b) => a.level - b.level)) {
+      const light = level / 5;
+      const shades = [[color, 0.11], [color, 0.3], [lifted.get(color), 0.95]];
+      parts.forEach((part, n) => {
+        if (!part.length) return;
+        pen.globalAlpha = light * shades[n][1];
+        pen.fillStyle = shades[n][0];
+        pen.beginPath();
+        for (let i = 0; i < part.length; i += 3) circle(part[i], part[i + 1], part[i + 2]);
+        pen.fill();
+      });
+    }
+    pen.globalAlpha = 1;
+  }
 
   function draw() {
-    const { clientWidth: width, clientHeight: height } = canvas;
     const scale = Math.min(devicePixelRatio || 1, 2);
+    [width, height] = [canvas.clientWidth, canvas.clientHeight];
     if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
     }
     pen.setTransform(scale, 0, 0, scale, 0, 0);
     pen.clearRect(0, 0, width, height);
-    const { wide } = room;
-    const floor = height - room.foot - 12;
-    const tall = Math.sqrt(Math.max(...coals) * STEEP * 0.866) + 1.2;
-    const across = Math.min((wide * 0.94 * STEEP) / (2 * tall), (floor - 18) / tall, 21);
-
-    pen.globalCompositeOperation = "lighter";
-    for (let age = 0; age < AGES; age++) {
-      const warmth = Math.max(0, 1 - age / 4.6) * now.strong[age] * now.lit[age] * Math.min(1, now.coals[age] / 12) + now.warm[age] * 0.5;
-      if (warmth < 0.01) continue;
-      const reach = (wide + room.gap) * (0.7 + 0.5 * Math.min(1, now.coals[age] / 50));
-      const glow = pen.createRadialGradient(middle(age), floor - across * 2, 0, middle(age), floor - across * 2, reach);
-      glow.addColorStop(0, `rgb(255 84 20 / ${0.34 * warmth})`);
-      glow.addColorStop(0.45, `rgb(214 52 24 / ${0.13 * warmth})`);
-      glow.addColorStop(1, "rgb(160 30 30 / 0)");
-      pen.fillStyle = glow;
-      pen.fillRect(middle(age) - reach, 0, 2 * reach, height);
-    }
-    pen.globalCompositeOperation = "source-over";
-
-    for (let age = 0; age < AGES; age++) {
-      const x0 = middle(age);
-      pen.fillStyle = `rgb(255 207 148 / ${0.1 + 0.16 * now.strong[age] + 0.3 * now.warm[age]})`;
-      pen.fillRect(x0 - wide / 2, floor + 3, wide, 2);
-      const lies = now.coals[age];
-      const lying = PLACES.slice(0, Math.ceil(lies)).map((_, i) => i).sort((a, b) => PLACES[b].y - PLACES[a].y);
-      for (const i of lying) {
-        const come = Math.min(1, lies - i);
-        const place = PLACES[i];
-        const x = x0 + place.x * across;
-        const y = floor - place.y * across - (1 - come) * 26;
-        const lights = i < now.lit[age] * coals[age] + 0.01 ? 1 : 0.2;
-        // The breath of the pointer brings even ash back to life.
-        const breath = now.blow * Math.exp(-((x - at.x) ** 2 + (y - at.y) ** 2) / 2600);
-        const alive = Math.min(1, breath + now.warm[age] * 0.22);
-        const shade = 0.82 + 0.3 * chance(age, i, 5);
-        const heart = mix(heat[age][0], LIVE[0], alive).map((v) => Math.min(255, v * shade));
-        const crust = mix(heat[age][1], LIVE[1], alive * 0.9).map((v) => Math.min(255, v * shade));
-        const strength = come * Math.max(now.strong[age] * (0.25 + 0.75 * lights), alive * 0.9);
-        shape(x, y, across * 0.56, age, i, css(crust, strength));
-        shape(x - across * 0.03, y - across * 0.06, across * 0.33, age, i + 500, css(heart, strength * 0.92));
-      }
-    }
-    pen.globalCompositeOperation = "lighter";
-    for (const s of sparks) {
-      pen.fillStyle = `rgb(255 ${150 + 70 * s.life} 80 / ${s.life})`;
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    const l = layout();
+    const arc = toldArc();
+    pen.strokeStyle = arc ? TINTS[arc.kind] : IDLE;
+    for (const [wide, light] of [[0.84, 4], [0.6, 4], [0.4, 5], [0.22, 6]]) {
+      pen.globalAlpha = light / 255;
+      pen.lineWidth = l.r * wide;
       pen.beginPath();
-      pen.arc(s.x, s.y, 1.1 + s.life, 0, 7);
-      pen.fill();
+      pen.arc(l.x, l.y, l.r, 0, TAU);
+      pen.stroke();
     }
-    pen.globalCompositeOperation = "source-over";
+    pen.globalAlpha = 1;
+    drawEmbers(l);
+    if (scene.chosen === null) {
+      for (const n of names(l)) {
+        const on = over?.kind === n.arc.kind;
+        const faint = over?.kind !== undefined && !on ? 0.45 : 1;
+        write(KINDS[n.arc.kind], n.x, n.y - 9, on ? 16 : 14.5, on ? TINTS[n.arc.kind] : BRIGHT, true, faint);
+        write(`${number(n.arc.files)} · ${size(n.arc.size)}`, n.x, n.y + 10, 12, DIM, false, faint);
+      }
+    } else drawBeads(l);
+    middle(l);
   }
 
-  function shape(x, y, radius, age, i, colour) {
-    const turn = chance(age, i, 1) * 6.283;
-    pen.fillStyle = colour;
-    pen.beginPath();
-    for (let k = 0; k < 7; k++) {
-      const a = turn + ((k + 0.45 * (chance(age * 31 + k, i, 2) - 0.5)) * 6.283) / 7;
-      const r = radius * (0.9 + 0.16 * chance(age * 17 + k, i, 3));
-      pen.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    pen.fill();
-  }
-
-  function step(time) {
-    const dt = Math.min(0.05, (time - last) / 1000 || 0.016);
-    last = time;
-    let moves = false;
-    const ease = (from, to, pace, least) => {
-      const next = calm.matches ? to : from + (to - from) * (1 - Math.exp(-dt / pace));
-      if (Math.abs(to - next) <= least) return to;
-      moves = true;
-      return next;
-    };
-    const want = lit();
-    for (let age = 0; age < AGES; age++) {
-      now.coals[age] = ease(now.coals[age], seen ? coals[age] : 0, 0.32 + age * 0.05, 0.04);
-      now.strong[age] = ease(now.strong[age], !picked.size || picked.has(age) ? 1 : 0.24, 0.09, 0.01);
-      now.lit[age] = ease(now.lit[age], want[age], 0.12, 0.004);
-      now.warm[age] = ease(now.warm[age], hover === age ? 1 : 0, 0.11, 0.01);
-    }
-    now.blow = ease(now.blow, at.on ? 1 : 0, 0.16, 0.01);
-    sparks = sparks.filter((s) => {
-      s.life -= dt * s.fade;
-      s.x += (s.drift + Math.sin(s.life * 9 + s.drift) * 14) * dt;
-      s.y -= s.rise * dt;
-      return s.life > 0;
+  function drawBeads(l) {
+    const colour = TINTS[scene.chosen];
+    scene.beads.forEach((f, i) => {
+      const on = over?.bead === i;
+      const b = bead(l, i);
+      const r = b.size * (on ? 1.2 : 1);
+      for (const [grow, light] of [[2.3, 0.07], [1.7, 0.12], [1.3, 0.2]]) fill(b.x, b.y, r * grow, colour, light);
+      fill(b.x, b.y, r, on ? BRIGHT : colour);
+      fill(b.x - r * 0.3, b.y - r * 0.3, r * 0.26, "#fff", 0.4);
+      if (l.narrow) return;
+      const out = l.r * 1.4;
+      const place = at(l, b.turn, out * 1.12, out);
+      write(short(f.name, 18), place.x, place.y - 8, 13, on ? BRIGHT : INK, true);
+      write(size(f.kb), place.x, place.y + 10, 11.5, DIM, false);
     });
-    draw();
-    running = moves || sparks.length > 0;
+  }
+
+  function middle(l) {
+    const small = (part, least) => Math.max(l.r * part, least);
+    const down = (part) => l.y + l.r * part;
+    const f = over?.bead === undefined ? undefined : scene.beads[over.bead];
+    if (f) {
+      const room = Math.floor(l.r / 8);
+      write(short(f.name, Math.max(14, room)), l.x, down(-0.12), small(0.11, 14), INK, true);
+      write(size(f.kb), l.x, down(0.09), small(0.16, 18), TINTS[scene.chosen], true);
+      write(short(f.folder, Math.max(20, room)), l.x, down(0.3), small(0.072, 12), DIM, false);
+      return;
+    }
+    const arc = toldArc();
+    write(number(Math.round(shownCount)), l.x, down(-0.07), small(0.46, 32), BRIGHT, true);
+    write(arc ? KINDS[arc.kind] : noun(goal()), l.x, down(0.26), small(0.095, 13), arc ? TINTS[arc.kind] : DIM, true);
+    write(size(arc ? arc.size : scene.size), l.x, down(0.42), small(0.08, 12), DIM, false);
+  }
+
+  // ---- it drifts while it can be seen, and rests a while after the last touch
+  let [seen, inView, running, last, rest, drawn] = [false, false, false, 0, 0, 0];
+  function step(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    const settling = since < SETTLE;
+    // Half the frames are enough for embers that only drift.
+    if (settling || now - drawn > 30) {
+      const passed = settling ? dt : Math.min(0.05, (now - drawn) / 1000);
+      time += passed;
+      since += passed;
+      advance(passed, false);
+      draw();
+      drawn = now;
+    }
+    last = now;
+    running = inView && (since < SETTLE || now < rest);
     if (running) requestAnimationFrame(step);
   }
   function wake() {
-    if (running) return;
+    if (!seen) return;
+    if (calm.matches) {
+      advance(0, true);
+      since = SETTLE;
+      draw();
+      return;
+    }
+    rest = performance.now() + 10000;
+    if (running || !inView) return;
     running = true;
-    last = performance.now();
+    last = drawn = performance.now();
     requestAnimationFrame(step);
   }
-
-  const under = (event) => {
-    const box = canvas.getBoundingClientRect();
-    [at.x, at.y] = [event.clientX - box.x, event.clientY - box.y];
-    const slot = Math.min(AGES - 1, Math.max(0, Math.floor((at.x - room.pad + room.gap / 2) / (room.wide + room.gap))));
-    return ar ? AGES - 1 - slot : slot;
+  function aim() {
+    scene = sceneNow();
+    since = 0;
+    wake();
+  }
+  const point = (spot) => {
+    if (JSON.stringify(spot) === JSON.stringify(over)) return;
+    over = spot;
+    since = 0;
+    canvas.style.cursor = spot ? "pointer" : "";
+    wake();
   };
-  canvas.addEventListener("pointermove", (event) => {
-    hover = under(event);
-    at.on = event.pointerType === "mouse";
-    wake();
-  });
-  canvas.addEventListener("pointerleave", () => { [hover, at.on] = [null, false]; wake(); });
+  const spotOf = (event) => {
+    const box = canvas.getBoundingClientRect();
+    return under(layout(), event.clientX - box.x, event.clientY - box.y);
+  };
+  canvas.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") point(spotOf(event)); else wake(); });
+  canvas.addEventListener("pointerleave", () => point(null));
   canvas.addEventListener("click", (event) => {
-    const age = under(event);
-    if (event.pointerType === "mouse") hover = age;
-    if (!calm.matches) {
-      for (let i = 0; i < 16 - age * 2; i++) sparks.push({ x: at.x + (Math.random() - 0.5) * 50, y: at.y, life: 1, fade: 0.7 + Math.random(), rise: 40 + Math.random() * 90, drift: (Math.random() - 0.5) * 60 });
+    const spot = spotOf(event);
+    if (!spot) return;
+    if (spot.bead !== undefined) {
+      rows.forEach((row, i) => row.classList.toggle("on", i === spot.bead));
+      return;
     }
-    pick(picked.size === 1 && picked.has(age) ? [] : [age]);
+    over = null;
+    pick(picked, spot.centre || kind === spot.kind ? null : spot.kind);
   });
-  new ResizeObserver(() => { measure(); wake(); }).observe(canvas);
-  new IntersectionObserver(([entry], watch) => {
-    if (!entry.isIntersecting) return;
+  new ResizeObserver(() => { if (seen) { draw(); wake(); } }).observe(canvas);
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    if (!inView) return;
     seen = true;
-    watch.disconnect();
     wake();
-  }, { threshold: 0.35 }).observe(canvas);
+  }, { threshold: 0.2 }).observe(canvas);
+  document.fonts?.ready.then(() => { if (seen) draw(); });
   tell();
-  measure();
 })();

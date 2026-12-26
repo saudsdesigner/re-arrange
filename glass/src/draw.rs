@@ -87,6 +87,8 @@ pub struct Look {
     pub ivory: Ink,
     pub enamel: Ink,
     pub gems: [Ink; 9],
+    /// The colours of the kinds as embers, that glow on the dark.
+    pub embers: [Ink; 9],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -169,25 +171,11 @@ pub enum Op {
         inner: Ink,
         outer: Ink,
     },
-    /// A petal that stands on a circle around `x, y` and comes to a point.
-    Petal {
+    /// A small round dot: an ember, or the light around one.
+    Dot {
         x: f32,
         y: f32,
         r: f32,
-        tall: f32,
-        from: f32,
-        sweep: f32,
-        foot: Ink,
-        tip: Ink,
-        rim: Ink,
-        alpha: f32,
-    },
-    /// Fine waves cut into the metal under the enamel. They shine where the light falls.
-    Engraving {
-        x: f32,
-        y: f32,
-        r: f32,
-        light: f32,
         ink: Ink,
     },
     /// A plate that changes its colour from its upper edge to its foot.

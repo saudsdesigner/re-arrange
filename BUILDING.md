@@ -11,7 +11,7 @@ cargo test
 - `glass/`: the numbers above the file manager, drawn with Direct2D and DirectComposition. Row positions come from UI Automation, the interface screen readers use, so no code goes into the file manager.
 - `update/`: asking for a new version, checking its signature, swapping the program.
 - `app/`: the window, written with [iced](https://github.com/iced-rs/iced).
-- `site/`: the website. `page.py` writes both pages and `licences.py` the library licences. `live.js` draws the coals; `try.js` runs the sections a visitor can try.
+- `site/`: the website. `page.py` writes both pages and `licences.py` the library licences. `live.js` draws the halo; `try.js` runs the sections a visitor can try.
 - `brand/`: logo and icon.
 - `packaging/`: the macOS disk image (`RE-Arrange.dmg`) and the Linux packages (`RE-Arrange.deb`, `RE-Arrange-linux.tar.gz`). `packaging/try-update.sh` really tries an update on GitHub's macOS and Linux machines: an old copy replaces itself, a tampered file is refused, a broken copy gives way to the previous one.
 - `.github/workflows/build.yml`: builds for Windows, macOS and Linux and starts them on real machines there. It publishes nothing; the macOS and Linux copies are saved in the `ready` branch.
