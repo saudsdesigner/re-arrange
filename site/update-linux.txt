@@ -1,7 +1,7 @@
-462a77979c63318f79e480e35f4cd8e72e69c2fffc7ab68b0a666ad2be47a7bdba64ba0d86d15c53734866e9120493d5051a1be4dc0c22a03e97de1af7266c00
+7cd0546facd5ffe8a96d8c3d09166d8cedfa2898f39418ba20f6ee447f4b4f7fb561d6c13a0c4b32ff820cfeafde4d0fdbe40218bf074b7ec39751ad988dd60c
 RE Arrange update for Linux
-version 1.1.0
-size 4291178
-sha512 cb04c4cc1f349f590404e910197a18e9e170dd12b01bcd1635927167e2ecb3b8f44847e0787554d07c4bdfc78d340dfcc91854c406a5a5cfcf7ffa37ea6638cd
-ar التحديث التلقائي صار يشتغل على Windows وmacOS وLinux.
-en Automatic updates now work on Windows, macOS and Linux.
+version 1.2.0
+size 4310373
+sha512 a0e04da47cf72372db45550a5c6bdc24929b715642171353a1936bccdc75159a3cf47277c72c308bcfe4ab628d6f3a0a939324002bdd236cea42e31eb88b5a91
+ar شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
+en New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.

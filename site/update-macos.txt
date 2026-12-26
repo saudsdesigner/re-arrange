@@ -1,7 +1,7 @@
-74f374ce5311bae634dc459ea3896b95a2142c2a332771ad54f64a3a6351f24cea2e0817d9dbfdb68d77db573da112c4c0c3c9713834324fbe621ddf7a527c02
+91199e8fd45675359c5cc9f4733649ddd840ddc04e9a7715732a45a99400c305b711b80d695461951f34007fbe62893b2a3fa2954abba8fa9006c4afc7f17300
 RE Arrange update for macOS
-version 1.1.0
-size 5137502
-sha512 8119c5ac91acc1fbca17213a9680547a2f862b3c5af70bf4d5cb79e7a5724f55f5b7ff0ac8f01c5ee069d8ad6a3d45fffc3e88f343bafe1da96f48208895ee92
-ar التحديث التلقائي صار يشتغل على Windows وmacOS وLinux.
-en Automatic updates now work on Windows, macOS and Linux.
+version 1.2.0
+size 5185249
+sha512 ce2550fb92256aa9e6c64550a1ad7ef79891bc4b79d9419b5eca08e8af8ade743442cad6e726926e108546d7121854d6e7e1df4e6b8a5736186e190d24f8733e
+ar شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
+en New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.
