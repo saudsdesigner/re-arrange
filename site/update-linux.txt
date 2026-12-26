@@ -1,7 +1,7 @@
-7cd0546facd5ffe8a96d8c3d09166d8cedfa2898f39418ba20f6ee447f4b4f7fb561d6c13a0c4b32ff820cfeafde4d0fdbe40218bf074b7ec39751ad988dd60c
+49a0c80b4ef035a3f8704e972825555b3ffc7e669ceadb44e2fd0128191b979040ab9c94a4ecc2bd7e4ab8084f885140b0a40c11485005d86a852c2b31eba108
 RE Arrange update for Linux
-version 1.2.0
-size 4310373
-sha512 a0e04da47cf72372db45550a5c6bdc24929b715642171353a1936bccdc75159a3cf47277c72c308bcfe4ab628d6f3a0a939324002bdd236cea42e31eb88b5a91
-ar شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
-en New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.
+version 1.2.1
+size 4312117
+sha512 c2f7b7f97ceb9f0e97366fe72122647eaacb08e63bd079b3d5c3e7a4608dbebd6f512a4b57a5be7247ead85e9bc890e3e9002d925c47577bfb75a8ceefa0b7fa
+ar صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
+en RE Arrange now starts in English. For Arabic, open Options and press العربية.

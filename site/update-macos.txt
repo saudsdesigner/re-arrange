@@ -1,7 +1,7 @@
-91199e8fd45675359c5cc9f4733649ddd840ddc04e9a7715732a45a99400c305b711b80d695461951f34007fbe62893b2a3fa2954abba8fa9006c4afc7f17300
+86dca8ecff3c16327d95452728919c53bc912a5dc8f0c5cfc3cd0cf937a1501a98d6a63749742bd9b621af7fc31a26b12cee5eaf67f832d026be9b40a347e50c
 RE Arrange update for macOS
-version 1.2.0
-size 5185249
-sha512 ce2550fb92256aa9e6c64550a1ad7ef79891bc4b79d9419b5eca08e8af8ade743442cad6e726926e108546d7121854d6e7e1df4e6b8a5736186e190d24f8733e
-ar شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
-en New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.
+version 1.2.1
+size 5183819
+sha512 9732566d0ac709ae9cd0cb50cbb9e4fee77d12ffbc92543c2df624d2040f7341865ea3c781c9b90c75cfefc8c0d9021bdd297099eb868aedfb0a5f1f6d450473
+ar صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
+en RE Arrange now starts in English. For Arabic, open Options and press العربية.
