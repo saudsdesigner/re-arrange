@@ -1,6 +1,6 @@
 # Writes site/index.html and site/en/index.html. Run from here: python page.py
 import html, math, os
-C=dict(image='#4d8bce',video='#c96a35',audio='#1fa88f',design='#c9a044',document='#c0748f',code='#72b06b',archive='#9279ba')
+C=dict(image='#ff8f55',video='#d43f69',audio='#9b6fd8',design='#ffc46b',document='#a9489a',code='#f0b394',archive='#ef5a46')  # the program's own colours, as in site/live.js
 K=dict(image=('صور','images'),video=('فيديو','videos'),audio=('صوت','audio files'),design=('تصميم','design files'),document=('مستندات','documents'),code=('كود','code files'),archive=('ملفات مضغوطة','archives'))
 # picture in Arabic, picture in English, height, names, kinds
 F=[(6,1,860,'هوية المقهى','Cafe identity',dict(image=90,design=31)),(4,3,780,'فيلم المعرض','Expo film',dict(video=27,audio=14)),
