@@ -92,8 +92,8 @@ fn settle() {
     words::set_english(system::prefers_english());
     numbers::take_over();
     let first = system::first_start();
-    let here = system::exe().is_ok_and(|exe| shell::is_enabled(&exe));
-    if !here && (first || shell::exists()) {
+    // Written each time, so it follows the program and speaks its language.
+    if first || shell::exists() {
         let _ = right_click(true);
     }
     if numbers::starts_with_windows() || (first && !numbers::refused()) {

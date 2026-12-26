@@ -2596,7 +2596,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "dirs",
  "iced",
@@ -2605,14 +2605,13 @@ dependencies = [
  "re-arrange-glass",
  "re-arrange-update",
  "rfd",
- "sys-locale",
  "winreg",
  "winresource",
 ]
 
 [[package]]
 name = "re-arrange-core"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "rayon",
  "rustc-hash 2.1.5",
@@ -2623,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange-glass"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "re-arrange-core",
  "windows",
@@ -2632,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "re-arrange-update"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",

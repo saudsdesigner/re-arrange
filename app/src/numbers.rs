@@ -29,6 +29,11 @@ mod real {
             return;
         }
         crate::updates::tidy();
+        // After an update the right-click entry still has the words it was written with.
+        crate::words::set_english(system::prefers_english());
+        if system::exe().is_ok_and(|exe| shell::is_enabled(&exe)) {
+            let _ = crate::right_click(true);
+        }
         crate::updates::keep_asking();
         let setup = re_arrange_glass::Setup {
             fonts: &[

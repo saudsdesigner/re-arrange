@@ -229,12 +229,11 @@ fn the_first_start_comes_once() {
     std::fs::remove_file(&folder).unwrap();
 }
 
-/// The reader's earlier choice, or else the language of the system.
+/// English, unless the reader has chosen otherwise.
 pub fn prefers_english() -> bool {
-    match language_file().and_then(|file| std::fs::read_to_string(file).ok()) {
-        Some(saved) => saved.trim() == "en",
-        None => !sys_locale::get_locale().is_some_and(|locale| locale.starts_with("ar")),
-    }
+    language_file()
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .is_none_or(|saved| saved.trim() == "en")
 }
 
 pub fn remember_english(on: bool) -> io::Result<()> {

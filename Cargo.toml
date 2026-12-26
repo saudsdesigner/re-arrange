@@ -4,7 +4,7 @@ members = ["core", "glass", "update", "app"]
 
 # The one place where the version is written.
 [workspace.package]
-version = "1.2.0"
+version = "1.2.1"
 
 [profile.release]
 opt-level = 3

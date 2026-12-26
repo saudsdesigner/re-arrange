@@ -11,7 +11,6 @@ re-arrange-update = { path = "../update" }
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "thread-pool", "x11", "wayland", "advanced", "canvas"] }
 rfd = "0.15"
 dirs = "6"
-sys-locale = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 re-arrange-glass = { path = "../glass" }

@@ -1,2 +1,2 @@
-شكل جديد: هالة جمر بألوان أنواع ملفاتك في البرنامج وفي File Explorer، ودوائر أوضح على المجلدات، وأيقونات للأقراص والقوائم، ورجوع وتقدّم.
-New look: a halo of embers in the colours of your files, in the program and in File Explorer, clearer circles on folders, icons for drives and lists, and back and forward.
+صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
+RE Arrange now starts in English. For Arabic, open Options and press العربية.
