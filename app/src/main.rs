@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod feel;
 mod halo;
 mod kofi;
 mod numbers;
@@ -21,11 +22,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use feel::Feel;
 use iced::{
     event, keyboard,
     keyboard::key::Named,
     mouse,
-    widget::{operation::scroll_to, scrollable, Id},
+    widget::{
+        operation::{scroll_by, scroll_to},
+        scrollable, Id,
+    },
     window, Event, Size, Subscription, Task, Theme,
 };
 use re_arrange_core::{
@@ -36,10 +41,12 @@ use work::{Found, Job, Scan};
 
 const LIST: &str = "list";
 const ROW: f32 = 56.0;
+/// How far one notch of the wheel takes the list.
+const NOTCH: f32 = 3.0 * ROW;
 /// Rows a list has at most: past this the files are too light to matter.
 const MOST: usize = 400;
 /// The embers rest after this long without a touch, so an idle window costs nothing.
-const REST: Duration = Duration::from_secs(6);
+const REST: Duration = Duration::from_secs(4);
 /// Files the ring shows as beads once their kind is chosen.
 const BEADS: usize = 8;
 /// Counted folders that are remembered, and the files they may hold together.
@@ -70,6 +77,7 @@ fn main() -> iced::Result {
     let icon = window::icon::from_rgba(include_bytes!("../assets/icon-64.rgba").to_vec(), 64, 64).ok();
     iced::application(App::new, App::update, view::window)
         .title(App::title)
+        .scale_factor(|app: &App| app.zoom)
         .theme(|app: &App| -> Theme { style::theme(app.p) })
         .subscription(App::subscription)
         .font(include_bytes!("../assets/plex-400.ttf").as_slice())
@@ -129,6 +137,12 @@ pub enum Message {
     Kind(usize),
     All,
     Scrolled(scrollable::Viewport),
+    /// The wheel turned over the list.
+    Wheel(mouse::ScrollDelta),
+    /// A button went down, which holds the list where it is.
+    Hold,
+    /// The row of the list the pointer is on.
+    Point(Option<usize>),
     Reveal(PathBuf, bool),
     Options(bool),
     Menu(bool),
@@ -146,6 +160,8 @@ pub enum Message {
     Language,
     Key(Named),
     Opened(window::Id),
+    /// The system's own name for the window.
+    Window(u64),
     Resized(Size),
     Dragging(bool),
     Dropped(PathBuf),
@@ -161,6 +177,11 @@ pub enum Message {
     /// Back to the folder looked at before, and forward again.
     Previous,
     Next,
+}
+
+/// Moves the list by `y`; it stops by itself at its two ends.
+fn move_list(y: f32) -> Task<Message> {
+    scroll_by(Id::new(LIST), scrollable::AbsoluteOffset { x: 0.0, y })
 }
 
 pub enum Status {
@@ -194,6 +215,9 @@ type Fresh = (Vec<Entry>, HashMap<PathBuf, Totals>);
 pub struct App {
     pub p: style::P,
     pub size: Size,
+    /// How much larger everything is drawn, to fill a large window.
+    pub zoom: f32,
+    window: Option<u64>,
     /// The sign, the names and the folder of each of the usual places.
     pub places: Vec<(char, [&'static str; 2], PathBuf)>,
     pub drives: Vec<system::Drive>,
@@ -219,6 +243,8 @@ pub struct App {
     pub kind: Option<usize>,
     pub lines: Vec<Line>,
     pub scroll: f32,
+    /// How the list is moving.
+    pub feel: Feel,
 
     pub halo: halo::Halo,
     pub over: Option<halo::Spot>,
@@ -270,6 +296,8 @@ impl App {
         let mut app = App {
             p: &style::DARK,
             size: Size::new(1220.0, 760.0),
+            zoom: 1.0,
+            window: None,
             places,
             drives: system::drives(),
             past: vec![],
@@ -289,6 +317,7 @@ impl App {
             kind: None,
             lines: vec![],
             scroll: 0.0,
+            feel: Feel::default(),
             halo: halo::Halo::default(),
             over: None,
             beads: vec![],
@@ -346,6 +375,7 @@ impl App {
             // The two buttons on the side of a mouse, as in a browser.
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => Some(Message::Previous),
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Next),
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => Some(Message::Hold),
             Event::Window(window::Event::Focused) => Some(Message::Back),
             Event::Window(window::Event::Unfocused) => Some(Message::Away),
             Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::WheelScrolled { .. }) => Some(Message::Stir),
@@ -357,8 +387,8 @@ impl App {
         });
         let mut all = vec![events];
         // The clock runs only while something moves, so an open window costs
-        // nothing, and slower while the embers merely drift.
-        if self.motion && self.halo.settling() {
+        // nothing once the embers rest, and it is slower while they merely drift.
+        if self.feel.moving() || (self.motion && self.halo.settling()) {
             all.push(Subscription::run(work::ticks).map(Message::Frame));
         } else if self.drifting() {
             all.push(Subscription::run(work::drift).map(Message::Frame));
@@ -389,8 +419,9 @@ impl App {
 
     /// Only the rows on screen are ever built, whatever the folder holds.
     pub fn visible(&self) -> std::ops::Range<usize> {
-        let first = (self.scroll / ROW) as usize;
-        let count = (self.size.height / ROW) as usize + 2;
+        // One row more at each side: a moving list is a frame ahead of its rows.
+        let first = ((self.scroll / ROW) as usize).saturating_sub(1);
+        let count = (self.size.height / ROW) as usize + 4;
         first.min(self.rows())..(first + count).min(self.rows())
     }
 
@@ -491,7 +522,60 @@ impl App {
     fn choose(&mut self) -> Task<Message> {
         self.fill();
         self.scroll = 0.0;
+        self.feel.come();
+        if !self.motion {
+            self.feel.land();
+        }
         scroll_to(Id::new(LIST), scrollable::AbsoluteOffset { x: 0.0, y: 0.0 })
+    }
+
+    /// A turn of the wheel over the list.
+    fn wheel(&mut self, delta: mouse::ScrollDelta) -> Task<Message> {
+        match delta {
+            mouse::ScrollDelta::Lines { y, .. } => {
+                self.feel.wheel(-y * NOTCH);
+                self.animate(Instant::now())
+            }
+            // A touchpad already moves in small steps, so it is followed as it is.
+            mouse::ScrollDelta::Pixels { y, .. } => {
+                self.feel.hold();
+                move_list(-y)
+            }
+        }
+    }
+
+    /// Moves the list on along its way.
+    fn animate(&mut self, now: Instant) -> Task<Message> {
+        let step = if self.motion {
+            self.feel.step(now)
+        } else {
+            self.feel.land()
+        };
+        if step.gone {
+            self.list = false;
+        }
+        if step.scroll == 0.0 {
+            Task::none()
+        } else {
+            move_list(step.scroll)
+        }
+    }
+
+    /// Brings the list beside the halo, or puts it away.
+    fn show_list(&mut self, open: bool) {
+        if open {
+            // Asked for while it was leaving, or while there was none.
+            if !self.list || self.feel.away() > 0.0 {
+                self.feel.come();
+            }
+            self.list = true;
+        } else if self.list {
+            self.feel.go();
+        }
+        // Without motion it is there, or gone, at once.
+        if !self.motion && self.feel.land().gone {
+            self.list = false;
+        }
     }
 
     /// Fills the list, leaving the reader where they are in it.
@@ -566,6 +650,21 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        // The ring's picture holds while only the list moves.
+        let beside = matches!(
+            message,
+            Message::Wheel(_)
+                | Message::Scrolled(_)
+                | Message::Point(_)
+                | Message::Hold
+                | Message::Stir
+                | Message::Frame(_)
+        );
+        if !beside {
+            self.halo.changed();
+        } else if !self.halo.settling() && !self.drifting() {
+            self.halo.keep();
+        }
         let task = self.act(message);
         self.aim();
         task
@@ -632,6 +731,14 @@ impl App {
             }
             Message::All => return self.ask(0, None),
             Message::Scrolled(viewport) => self.scroll = viewport.absolute_offset().y,
+            Message::Wheel(delta) => return self.wheel(delta),
+            Message::Hold => self.feel.hold(),
+            Message::Point(row) => {
+                // Under the last row there is room, but nothing to light.
+                if self.feel.point(row.filter(|row| *row < self.rows())) {
+                    return self.animate(Instant::now());
+                }
+            }
             Message::Reveal(path, is_folder) => self.show(path, is_folder),
             Message::Options(open) => self.options = open,
             Message::Menu(on) => match right_click(on) {
@@ -718,34 +825,66 @@ impl App {
                 Named::Backspace => return self.act(Message::Up),
                 Named::F5 => return self.act(Message::Reload),
                 Named::Escape if self.options => self.options = false,
-                Named::Escape if self.kind.is_none() && self.picked == 0 => self.list = false,
+                Named::Escape if self.kind.is_none() && self.picked == 0 => self.show_list(false),
                 Named::Escape => return self.act(Message::All),
                 _ => {}
             },
             Message::Opened(id) => {
                 updates::arrived();
-                return window::raw_id::<Message>(id).then(|window| {
-                    system::wear_icon(window);
-                    Task::none()
-                });
+                return window::raw_id::<Message>(id).map(Message::Window);
+            }
+            Message::Window(window) => {
+                system::wear_icon(window);
+                self.window = Some(window);
+                self.measure();
             }
             // A minimised window has no size to lay anything out in.
-            Message::Resized(size) if size.width >= 1.0 && size.height >= 1.0 => self.size = size,
+            Message::Resized(size) if size.width >= 1.0 && size.height >= 1.0 => {
+                // The size told of may be counted in steps that have changed since.
+                if !self.measure() {
+                    self.size = size;
+                }
+            }
             Message::Resized(_) => {}
             Message::Over(spot) => {
                 self.over = spot;
                 self.wake();
             }
-            Message::List(open) => self.list = open,
+            Message::List(open) => self.show_list(open),
             Message::Stir => self.wake(),
             Message::Away => self.focused = false,
             Message::Frame(now) => {
                 let dt = now.saturating_duration_since(self.now).as_secs_f64().min(0.05);
                 self.now = now.max(self.now);
-                self.halo.step(dt as f32);
+                // While the list moves it has the frames to itself: the ring only
+                // finishes a change, and its embers wait.
+                if self.halo.settling() || (self.drifting() && !self.feel.gliding()) {
+                    self.halo.step(dt as f32);
+                } else {
+                    self.halo.keep();
+                }
+                return self.animate(now);
             }
         }
         Task::none()
+    }
+
+    /// Fits to the window as the system has it, where the system says.
+    fn measure(&mut self) -> bool {
+        let Some((width, height)) = self.window.and_then(system::inside) else {
+            return false;
+        };
+        self.fit(Size::new(width, height));
+        true
+    }
+
+    /// `room` is the inside of the window in the sizes of the desktop. A large one
+    /// shows everything larger, where it would otherwise leave a small ring in the
+    /// middle of nothing.
+    fn fit(&mut self, room: Size) {
+        let fill = (room.width / 1700.0).min(room.height / 950.0).clamp(1.0, 1.2);
+        self.zoom = (fill * 20.0).floor() / 20.0;
+        self.size = Size::new(room.width / self.zoom, room.height / self.zoom);
     }
 
     fn wake(&mut self) {

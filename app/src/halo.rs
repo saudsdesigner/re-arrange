@@ -3,6 +3,7 @@
 //! the pointer and find their new places whenever what is asked about changes.
 //! Chosen, a kind closes the ring and its heaviest files lie on it as beads.
 
+use std::{cell::RefCell, collections::HashMap};
 use std::{f32::consts::TAU, path::PathBuf};
 
 use iced::{
@@ -23,7 +24,7 @@ use crate::{
     Message,
 };
 
-pub const EMBERS: usize = 1000;
+pub const EMBERS: usize = 760;
 /// Twelve o'clock: the ring is read clockwise from there.
 const TOP: f32 = -TAU / 4.0;
 /// The room between two arcs.
@@ -31,13 +32,33 @@ const GAP: f32 = 0.07;
 /// The shortest an arc gets, so that one program among a thousand photos is seen.
 const LEAST: f32 = 0.085;
 /// How long the embers take to find their places after a change.
-const SETTLE: f32 = 1.1;
+const SETTLE: f32 = 0.75;
 /// How far from the middle an ember can be, in radii of the ring.
 const REACH: f32 = 1.4;
 /// The colour of those left alone for over a year.
 const ASH: Color = hex(0xb9a7b0);
-/// How wide a line of words comes out.
+/// How wide a line of words comes out. Shaping words is dear and a moving ring
+/// asks for the same ones at every frame, so each answer is kept.
 pub fn width(words: &str, size: f32, bold: bool) -> f32 {
+    thread_local! {
+        static KNOWN: RefCell<HashMap<(u32, bool), HashMap<String, f32>>> = RefCell::default();
+    }
+    let kind = (size.to_bits(), bold);
+    if let Some(wide) = KNOWN.with_borrow(|known| known.get(&kind)?.get(words).copied()) {
+        return wide;
+    }
+    let wide = shaped(words, size, bold);
+    KNOWN.with_borrow_mut(|known| {
+        // Counting numbers leave many behind; none of them is worth holding long.
+        if known.values().map(HashMap::len).sum::<usize>() > 2000 {
+            known.clear();
+        }
+        known.entry(kind).or_default().insert(words.to_owned(), wide);
+    });
+    wide
+}
+
+fn shaped(words: &str, size: f32, bold: bool) -> f32 {
     Paragraph::with_text(core::Text {
         content: words,
         bounds: Size::INFINITE,
@@ -223,6 +244,10 @@ pub struct Halo {
     hot: [f32; KINDS.len()],
     /// The number in the middle, running to where it belongs.
     count: f64,
+    /// Its picture, kept while nothing in it moves: a picture painted again, even
+    /// the same one, has its whole place on the screen repainted.
+    kept: canvas::Cache,
+    still: bool,
 }
 
 impl Default for Halo {
@@ -259,13 +284,27 @@ impl Default for Halo {
             since: 0.0,
             hot: [0.0; KINDS.len()],
             count: 0.0,
+            kept: canvas::Cache::default(),
+            still: false,
         }
     }
 }
 
 impl Halo {
+    /// Something in it may look different now.
+    pub fn changed(&mut self) {
+        self.still = false;
+        self.kept.clear();
+    }
+
+    /// Nothing in it moves for now.
+    pub fn keep(&mut self) {
+        self.still = true;
+    }
+
     pub fn aim(&mut self, scene: Scene, over: Option<Spot>) {
         if self.scene != scene || self.over != over {
+            self.changed();
             self.since = 0.0;
             self.scene = scene;
             self.over = over;
@@ -284,6 +323,7 @@ impl Halo {
     }
 
     pub fn step(&mut self, dt: f32) {
+        self.changed();
         self.time += dt;
         self.since += dt;
         self.advance(dt, 0.0);
@@ -303,13 +343,13 @@ impl Halo {
             }
         };
         let goal = self.goal() as f64;
-        self.count += (goal - self.count) * ease(0.1) as f64;
+        self.count += (goal - self.count) * ease(0.06) as f64;
         if (goal - self.count).abs() < 0.6 {
             self.count = goal;
         }
         for (kind, hot) in self.hot.iter_mut().enumerate() {
             let on = self.scene.chosen.is_none() && self.over == Some(Spot::Kind(kind));
-            *hot += (on as u8 as f32 - *hot) * ease(0.11);
+            *hot += (on as u8 as f32 - *hot) * ease(0.075);
         }
 
         let scene = &self.scene;
@@ -385,7 +425,7 @@ impl Halo {
                 _ => color,
             };
             let (x, y) = (turn.cos() * far, turn.sin() * far);
-            let near = ease(ember.lag);
+            let near = ease(ember.lag * 0.65);
             if came_round && self.since >= SETTLE {
                 (ember.x, ember.y, ember.light) = (x, y, 0.0);
             } else {
@@ -412,7 +452,7 @@ impl Layout {
         let radius = ((width / 2.0 - 74.0) / 1.55).min((height / 2.0 - 22.0) / 1.36);
         Layout {
             centre: Point::new(width / 2.0, height / 2.0),
-            radius: radius.clamp(60.0, 230.0),
+            radius: radius.clamp(60.0, 210.0),
         }
     }
 
@@ -463,6 +503,11 @@ impl Layout {
                     names[below].1.y = above.y + 38.0;
                 }
             }
+        }
+        // None of them is cut by an edge of its place.
+        for (_, at) in &mut names {
+            at.x = at.x.clamp(62.0, (2.0 * self.centre.x - 62.0).max(62.0));
+            at.y = at.y.clamp(20.0, (2.0 * self.centre.y - 20.0).max(20.0));
         }
         names
     }
@@ -550,8 +595,27 @@ impl<'a> Ring<'a> {
         });
     }
 
+    fn paint(&self, frame: &mut Frame, size: Size) {
+        let layout = Layout::new(size.width, size.height);
+        let scene = &self.halo.scene;
+        let tint = match (scene.chosen, self.halo.over) {
+            (Some(kind), _) | (None, Some(Spot::Kind(kind))) => self.p.kinds[kind],
+            _ => IDLE,
+        };
+        self.glow(frame, layout, tint);
+        self.embers(frame, layout);
+        match scene.chosen {
+            Some(kind) => self.beads(frame, layout, kind),
+            None => self.names(frame, layout),
+        }
+        // With no folder there is nothing to count; the window says what to do.
+        if !scene.arcs.is_empty() || self.halo.count > 0.0 {
+            self.middle(frame, layout);
+        }
+    }
+
     fn glow(&self, frame: &mut Frame, layout: Layout, tint: Color) {
-        for (wide, light) in [(0.84, 4.0), (0.6, 4.0), (0.4, 5.0), (0.22, 6.0)] {
+        for (wide, light) in [(0.72, 6.0), (0.44, 6.0), (0.22, 7.0)] {
             frame.stroke(
                 &Path::circle(layout.centre, layout.radius),
                 Stroke::default()
@@ -584,7 +648,7 @@ impl<'a> Ring<'a> {
             let at = Point::new(layout.centre.x + ember.x * r, layout.centre.y + ember.y * r);
             let wide = ember.wide * r;
             let [far, near, core] = &mut lots[lot].1;
-            if wide > 8.0 {
+            if wide > 10.0 {
                 far.push((at, wide * 0.44));
             }
             if wide > 4.5 {
@@ -653,14 +717,14 @@ impl<'a> Ring<'a> {
         }
         let told = scene.told(halo.over);
         let count = halo.count.round() as u64;
-        self.write(
-            frame,
-            words::number(count),
-            down(-0.07),
-            small(0.46, 32.0),
-            p.rail_ink,
-            true,
-        );
+        // A count in the millions is drawn smaller, to stay inside the ring.
+        let digits = words::number(count);
+        let mut size = small(0.36, 30.0);
+        let wide = width(&digits, size, true);
+        if wide > r * 1.35 {
+            size *= r * 1.35 / wide;
+        }
+        self.write(frame, digits, down(-0.07), size, p.rail_ink, true);
         let (what, color) = match told {
             Some(arc) => (words::kind(KINDS[arc.kind]), p.kinds[arc.kind]),
             None => (words::noun_files(halo.goal()), p.ink2),
@@ -686,7 +750,7 @@ impl<'a> Ring<'a> {
                 name.scale_alpha(faint),
                 true,
             );
-            let detail = format!("{} · {}", words::number(arc.files), words::size(arc.size));
+            let detail = format!("{} · {}", words::brief(arc.files), words::size(arc.size));
             self.write(
                 frame,
                 detail,
@@ -780,23 +844,15 @@ impl canvas::Program<Message> for Ring<'_> {
         bounds: Rectangle,
         _: mouse::Cursor,
     ) -> Vec<Geometry> {
+        if self.halo.still {
+            let kept = self
+                .halo
+                .kept
+                .draw(renderer, bounds.size(), |frame| self.paint(frame, bounds.size()));
+            return vec![kept];
+        }
         let mut frame = Frame::new(renderer, bounds.size());
-        let layout = Layout::new(bounds.width, bounds.height);
-        let scene = &self.halo.scene;
-        let tint = match (scene.chosen, self.halo.over) {
-            (Some(kind), _) | (None, Some(Spot::Kind(kind))) => self.p.kinds[kind],
-            _ => IDLE,
-        };
-        self.glow(&mut frame, layout, tint);
-        self.embers(&mut frame, layout);
-        match scene.chosen {
-            Some(kind) => self.beads(&mut frame, layout, kind),
-            None => self.names(&mut frame, layout),
-        }
-        // With no folder there is nothing to count; the window says what to do.
-        if !scene.arcs.is_empty() || self.halo.count > 0.0 {
-            self.middle(&mut frame, layout);
-        }
+        self.paint(&mut frame, bounds.size());
         vec![frame.into_geometry()]
     }
 
@@ -825,14 +881,41 @@ impl Donut {
     }
 }
 
-impl<Message> canvas::Program<Message> for Donut {
-    type State = ();
+/// A small ring's picture, and what was painted in it.
+#[derive(Default)]
+pub struct Painted {
+    picture: canvas::Cache,
+    of: RefCell<(Vec<(Color, f32)>, Color)>,
+}
 
-    fn draw(&self, _: &(), renderer: &Renderer, _: &Theme, bounds: Rectangle, _: mouse::Cursor) -> Vec<Geometry> {
-        let mut frame = Frame::new(renderer, bounds.size());
+impl<Message> canvas::Program<Message> for Donut {
+    type State = Painted;
+
+    fn draw(
+        &self,
+        kept: &Painted,
+        renderer: &Renderer,
+        _: &Theme,
+        bounds: Rectangle,
+        _: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        // Painted again only when it changes, like the large one.
+        let mut of = kept.of.borrow_mut();
+        if of.0 != self.slices || of.1 != self.track {
+            kept.picture.clear();
+            *of = (self.slices.clone(), self.track);
+        }
+        vec![kept
+            .picture
+            .draw(renderer, bounds.size(), |frame| self.paint(frame, bounds.size()))]
+    }
+}
+
+impl Donut {
+    fn paint(&self, frame: &mut Frame, size: Size) {
         let middle = frame.center();
-        let wide = (bounds.width * 0.15).max(3.0);
-        let radius = (bounds.width - wide) / 2.0 - 1.0;
+        let wide = (size.width * 0.15).max(3.0);
+        let radius = (size.width - wide) / 2.0 - 1.0;
         let line = |color: Color| Stroke::default().with_width(wide).with_color(color);
         if self.slices.iter().map(|(_, part)| part).sum::<f32>() < 0.99 {
             frame.stroke(&Path::circle(middle, radius), line(self.track));
@@ -852,7 +935,6 @@ impl<Message> canvas::Program<Message> for Donut {
             frame.stroke(&arc, line(*color));
             at += sweep;
         }
-        vec![frame.into_geometry()]
     }
 }
 

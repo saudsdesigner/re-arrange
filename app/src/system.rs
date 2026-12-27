@@ -188,6 +188,69 @@ pub fn motion() -> bool {
     true
 }
 
+/// The inside of a window in the sizes of the desktop, however large its contents
+/// are drawn.
+#[cfg(windows)]
+pub fn inside(window: u64) -> Option<(f32, f32)> {
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetClientRect(window: isize, rect: *mut Rect) -> i32;
+        fn GetDpiForWindow(window: isize) -> u32;
+    }
+    let mut rect = Rect {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    let (told, dpi) = unsafe {
+        let told = GetClientRect(window as isize, &mut rect) != 0;
+        (told, GetDpiForWindow(window as isize))
+    };
+    let step = dpi as f32 / 96.0;
+    (told && dpi > 0 && rect.right > 0 && rect.bottom > 0)
+        .then(|| (rect.right as f32 / step, rect.bottom as f32 / step))
+}
+
+#[cfg(not(windows))]
+pub fn inside(_: u64) -> Option<(f32, f32)> {
+    None
+}
+
+/// How many pictures a second the main screen shows.
+#[cfg(windows)]
+pub fn refresh() -> u32 {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetDC(window: isize) -> isize;
+        fn ReleaseDC(window: isize, dc: isize) -> i32;
+    }
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn GetDeviceCaps(dc: isize, index: i32) -> i32;
+    }
+    const VREFRESH: i32 = 116;
+    unsafe {
+        let screen = GetDC(0);
+        let rate = GetDeviceCaps(screen, VREFRESH);
+        ReleaseDC(0, screen);
+        rate.max(0) as u32
+    }
+}
+
+/// Where the system does not say, a rate that any screen of today can use.
+#[cfg(not(windows))]
+pub fn refresh() -> u32 {
+    120
+}
+
 /// The folder of the few small files the program remembers things in.
 pub fn settings(name: &str) -> Option<PathBuf> {
     let apart = if cfg!(test) || re_arrange_core::testing() {

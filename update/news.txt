@@ -1,2 +1,2 @@
-صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
-RE Arrange now starts in English. For Arabic, open Options and press العربية.
+دوائر المجلدات ما عادت تغطي التواريخ، وانحلت اللوحة السوداء، وصارت الحركة والسكرول أسلس بكثير، والمحتوى يكبر مع الشاشة، والأزرار أوضح.
+Folder rings no longer cover the dates, the black panel is fixed, motion and scrolling are far smoother, contents grow with the screen and buttons are clearer.

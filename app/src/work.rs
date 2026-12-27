@@ -5,21 +5,21 @@ use std::{
     sync::{
         atomic::Ordering::Relaxed,
         mpsc::{channel, RecvTimeoutError},
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
     },
     thread,
     time::{Duration, Instant},
 };
 
 use crate::words::t;
-use iced::futures::channel::mpsc::{unbounded, UnboundedReceiver};
+use iced::futures::channel::mpsc::{self, unbounded, UnboundedReceiver};
 use re_arrange_core::{
     deep::{twins, Ages, Deep, Heavy},
     list, Listing, Progress, Report, Scanner, Summary, Totals,
 };
 
 /// How often finished folders are handed to the window: about every third frame.
-const BEAT: Duration = Duration::from_millis(50);
+const BEAT: Duration = Duration::from_millis(33);
 
 #[derive(Clone, Debug)]
 pub enum Scan {
@@ -47,9 +47,16 @@ pub struct Batch {
     pub folders: u64,
 }
 
-/// Sixty beats a second while the embers are on their way, twenty while they drift.
-const FRAME: Duration = Duration::from_millis(16);
-const DRIFT: Duration = Duration::from_millis(50);
+/// The embers merely drifting are slow, and nobody waits on them: sixty a second is
+/// smooth, and costs a third of following a fast screen.
+const DRIFT: Duration = Duration::from_micros(16_667);
+
+/// While something is on its way, one beat for each picture the reader's screen shows,
+/// from 60 to 240 a second. A computer that cannot keep up drops beats and stays in step.
+fn frame() -> Duration {
+    static FRAME: OnceLock<Duration> = OnceLock::new();
+    *FRAME.get_or_init(|| Duration::from_secs(1) / crate::system::refresh().clamp(60, 240))
+}
 
 /// Carries messages to the window. The library's default starts one thread per
 /// core for this; one is plenty, since the scanning has threads of its own.
@@ -139,19 +146,26 @@ pub fn scan(path: PathBuf, scanner: Arc<Scanner>) -> (Job, UnboundedReceiver<Sca
 
 /// Beats for as long as someone listens. `window::frames` is not used because,
 /// without a GPU to wait for, it redraws as fast as the CPU can.
-pub fn ticks() -> UnboundedReceiver<Instant> {
-    every(FRAME)
+pub fn ticks() -> mpsc::Receiver<Instant> {
+    every(frame())
 }
 
-pub fn drift() -> UnboundedReceiver<Instant> {
+pub fn drift() -> mpsc::Receiver<Instant> {
     every(DRIFT)
 }
 
-fn every(beat: Duration) -> UnboundedReceiver<Instant> {
-    let (send, receive) = unbounded();
+/// Evenly spaced beats. There is room for one: a beat the window has no time
+/// for is dropped, never queued, so movement cannot fall behind the pointer.
+fn every(beat: Duration) -> mpsc::Receiver<Instant> {
+    let (mut send, receive) = mpsc::channel(0);
     thread::spawn(move || {
-        while send.unbounded_send(Instant::now()).is_ok() {
-            thread::sleep(beat);
+        let mut next = Instant::now();
+        loop {
+            if send.try_send(Instant::now()).is_err_and(|e| e.is_disconnected()) {
+                break;
+            }
+            next = (next + beat).max(Instant::now());
+            thread::sleep(next.saturating_duration_since(Instant::now()));
         }
     });
     receive

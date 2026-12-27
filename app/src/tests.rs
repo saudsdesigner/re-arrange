@@ -4,6 +4,7 @@
 //! `RE_ARRANGE_SHOTS=<folder> cargo test -p re-arrange` writes the pictures.
 
 use super::*;
+use iced::advanced::widget::Tree;
 use iced::futures::StreamExt;
 use iced_test::simulator::Simulator;
 use std::fs;
@@ -556,5 +557,54 @@ fn nothing_breaks_whatever_is_pressed_at_any_size() {
         let mut ui = w.ui();
         ui.snapshot(&style::theme(p))
             .unwrap_or_else(|e| panic!("step {step}: {e:?}"));
+    }
+}
+
+#[test]
+fn a_large_window_shows_everything_larger() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut w = Window::open(true, None);
+    w.app.fit(iced::Size::new(1220.0, 760.0));
+    assert_eq!(w.app.zoom, 1.0);
+    w.app.fit(iced::Size::new(2560.0, 1369.0));
+    assert_eq!(w.app.zoom, 1.2);
+    assert!((w.app.size.width - 2560.0 / 1.2).abs() < 0.5);
+    // Told again, nothing moves.
+    w.app.fit(iced::Size::new(2560.0, 1369.0));
+    assert_eq!(w.app.zoom, 1.2);
+    w.app.fit(iced::Size::new(1000.0, 600.0));
+    assert_eq!(w.app.zoom, 1.0);
+    words::set_english(false);
+}
+
+/// Whether every piece of the kept tree is of the kind a new one would have.
+fn alike(kept: &Tree, new: &Tree) -> bool {
+    kept.tag == new.tag
+        && kept.children.len() == new.children.len()
+        && kept.children.iter().zip(&new.children).all(|(k, n)| alike(k, n))
+}
+
+#[test]
+fn the_list_can_be_walked_on_one_tree_of_widgets() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = Temp::new("walk");
+    let mut w = Window::open(false, Some(temp.0.clone()));
+    w.send(Message::List(true));
+    // The real window keeps one tree of widgets from frame to frame, and the
+    // library stops the program if one kind of widget lands on another's state.
+    let mut tree = Tree::new(view::window(&w.app).as_widget());
+    for tab in [Tab::Files, Tab::Folders, Tab::Files, Tab::Twins, Tab::Files] {
+        w.send(Message::Tab(tab));
+        // Down the list, far past its end, and back up.
+        for row in [0, 1, 3, 40, 80, 1000, 41, 12, 2, 0] {
+            w.app.scroll = row as f32 * ROW;
+            let view = view::window(&w.app);
+            tree.diff(view.as_widget());
+            assert!(
+                alike(&tree, &Tree::new(view.as_widget())),
+                "{} rows from {row}: a widget sits on another kind's state",
+                w.app.rows()
+            );
+        }
     }
 }

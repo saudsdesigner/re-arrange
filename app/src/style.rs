@@ -5,7 +5,7 @@
 use iced::{
     border,
     widget::{button, container, scrollable},
-    Background, Border, Color, Font, Shadow, Theme, Vector,
+    Background, Border, Color, Font, Theme,
 };
 
 pub const fn hex(c: u32) -> Color {
@@ -151,7 +151,7 @@ pub fn theme(p: P) -> Theme {
     Theme::custom(
         "RE Arrange",
         iced::theme::Palette {
-            background: p.surface,
+            background: p.rail,
             text: p.ink,
             primary: p.accent,
             success: p.accent,
@@ -184,14 +184,6 @@ pub fn floating(back: Color, line: Color) -> impl Fn(&Theme) -> container::Style
             width: 2.0,
             radius: 14.0.into(),
         },
-        shadow: Shadow {
-            color: Color {
-                a: 0.22,
-                ..Color::BLACK
-            },
-            offset: Vector::new(0.0, 8.0),
-            blur_radius: 28.0,
-        },
         ..Default::default()
     }
 }
@@ -216,6 +208,16 @@ pub fn press(
         } else {
             ink
         },
+        border: border::rounded(radius),
+        ..Default::default()
+    }
+}
+
+/// A button that only shows while it is held down; its hover is drawn under it.
+pub fn pressed(down: Color, ink: Color, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| button::Style {
+        background: (status == button::Status::Pressed).then_some(Background::Color(down)),
+        text_color: ink,
         border: border::rounded(radius),
         ..Default::default()
     }

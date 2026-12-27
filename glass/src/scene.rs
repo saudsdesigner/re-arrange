@@ -9,7 +9,7 @@ use crate::{
     brain::{Brain, Fact, Inside, Item, Pick, Sign, SIGNS},
     draw::{rect, Face, Ink, Look, Op, Rect, Side, Spring},
     embers,
-    eyes::View,
+    eyes::{Span, View},
     peek::{extension, Album, Peek, Wish, LINES},
     words::{self, t},
 };
@@ -95,7 +95,7 @@ const PIECE: f32 = TAU / 28.0 * 0.8;
 /// Seconds the embers drift on after the last thing that happened.
 const DRIFT: f32 = 8.0;
 /// How often they are drawn while nothing else moves.
-pub const SLOW: Duration = Duration::from_millis(40);
+pub const SLOW: Duration = Duration::from_millis(16);
 /// The darkest an enamel gets.
 pub const NIGHT: Ink = Ink {
     r: 0.060,
@@ -125,6 +125,14 @@ struct Badge {
     name: String,
     row: Rect,
     at: Rect,
+    /// How wide it may be before it covers the name or the next column.
+    room: f32,
+    /// How wide it may grow over the end of a long name.
+    most: f32,
+    /// Where the column ends, which it grows back from.
+    right: f32,
+    /// The name runs under it, so it needs a ground of its own.
+    over: bool,
     /// Lies on a picture instead of next to a name, so it needs a ground of its own.
     tile: bool,
     show: Spring,
@@ -394,12 +402,20 @@ impl Scene {
             } else {
                 (from * s + w).max(self.column * s)
             };
-            let at = place(row.at, from * s, end - from * s, s);
+            let spot = place(row.at, from * s, end - from * s, w, view.names, s);
+            let Stand {
+                at,
+                room,
+                most,
+                right,
+                over,
+            } = spot;
             match self.badges.iter_mut().find(|b| b.path == row.path && (same || !b.gone)) {
                 Some(badge) => {
                     moved = moved.max((badge.row.y - row.at.y).abs());
                     (badge.row, badge.at, badge.gone) = (row.at, at, false);
-                    badge.tile = tile;
+                    (badge.tile, badge.over) = (tile, over);
+                    (badge.room, badge.most, badge.right) = (room, most, right);
                 }
                 None => self.badges.push(Badge {
                     path: row.path.clone(),
@@ -407,6 +423,10 @@ impl Scene {
                     name: row.name.clone(),
                     row: row.at,
                     at,
+                    room,
+                    most,
+                    right,
+                    over,
                     tile,
                     show: Spring::at(0.0),
                     lift: Spring::at(0.0),
@@ -1440,8 +1460,8 @@ impl Scene {
         } else {
             words::number(badge.count.round() as u64)
         };
+        let mut text = text;
         let lift = badge.lift.x.clamp(0.0, 1.0);
-        let ring = badge.ring(s);
         let size = 12.0 * s;
         // Beside the number: how many are new, and a warning when something poses.
         let mut marks = Vec::new();
@@ -1463,14 +1483,41 @@ impl Scene {
                 }
             }
         }
-        // On a picture, or on the colour of a selected row, it needs a ground of its own.
+        // The number is never left out for a long name: it stands on a ground over
+        // the name's end. Only a column too narrow for any of it takes things
+        // away: what is new, then the warning, then the number.
+        let circle = 2.0 * SMALL * s;
+        let number = circle + 7.0 * s + measure.width(&text, size, Face::Bold);
+        while number + wide > badge.most && !marks.is_empty() {
+            let at = marks.iter().position(|m| m.0 == Sign::New).unwrap_or(0);
+            marks.remove(at);
+            wide = 0.0;
+            for mark in &mut marks {
+                mark.2 = wide + 8.0 * s;
+                wide += mark.3 + 8.0 * s;
+            }
+        }
+        // Still too wide, as millions can be: the short way of saying it.
+        let mut number = number;
+        if number > badge.most && !empty {
+            text = words::short_number(badge.count.round() as u64);
+            number = circle + 7.0 * s + measure.width(&text, size, Face::Bold);
+        }
+        let bare = number > badge.most;
+        let shown = if bare { circle } else { number + wide };
+        let covers = badge.over || shown > badge.room;
+        let mut spot = badge.at;
+        spot.x = spot.x.min(badge.right - shown);
+        let ring = rect(spot.x + s, spot.cy() - SMALL * s, circle, circle);
+        // On a picture, over the end of a name, or on the colour of a selected
+        // row, it needs a ground of its own.
         let opened = self.panel.as_ref().is_some_and(|p| p.trail[0] == badge.path);
-        if badge.tile || opened {
-            let ground = if badge.tile { 1.0 } else { lift };
-            let w = measure.width(&text, size, Face::Bold) + ring.w + 18.0 * s + wide;
+        if badge.tile || covers || opened {
+            let ground = if badge.tile || covers { 1.0 } else { lift };
+            let w = shown + 11.0 * s;
             ops.push(Op::Fill {
-                at: rect(badge.at.x - 5.0 * s, badge.at.y, w, badge.at.h),
-                round: badge.at.h / 2.0,
+                at: rect(spot.x - 5.0 * s, spot.y, w, spot.h),
+                round: spot.h / 2.0,
                 ink: look.surface.fade(0.86 * alpha * ground),
             });
         }
@@ -1484,7 +1531,7 @@ impl Scene {
         {
             let mut kinds: Vec<_> = summary.kinds.iter().collect();
             kinds.sort_by_key(|k| std::cmp::Reverse(k.count));
-            let start = ring.right() + 6.0 * s + measure.width(&text, size, Face::Bold) + wide + 14.0 * s;
+            let start = ring.x + shown + 13.0 * s;
             let mut x = start;
             for kind in kinds.iter().take(4) {
                 let word = format!("{} {}", words::kind(kind.kind), words::number(kind.count));
@@ -1495,7 +1542,7 @@ impl Scene {
             // It covers what lies in the columns beside the name, so it has a ground.
             let (left, h) = (ring.x - 7.0 * s, 26.0 * s);
             let w = (start - left - 4.0 * s) + (x - start) * badge.tell.x;
-            let at = rect(left, badge.at.cy() - h / 2.0, w, h);
+            let at = rect(left, spot.cy() - h / 2.0, w, h);
             for (grow, ink) in [
                 (
                     3.0,
@@ -1534,13 +1581,13 @@ impl Scene {
             let a = alpha * (tell * 2.6 - 0.7 - i as f32 * 0.3).clamp(0.0, 1.0);
             let x = x + (1.0 - a) * -8.0 * s;
             ops.push(Op::Fill {
-                at: rect(x, badge.at.cy() - 3.5 * s, 7.0 * s, 7.0 * s),
+                at: rect(x, spot.cy() - 3.5 * s, 7.0 * s, 7.0 * s),
                 round: 3.5 * s,
                 ink: tone.fade(a),
             });
             ops.push(Op::Text {
                 text: word,
-                at: rect(x + 13.0 * s, badge.at.y, w + 4.0 * s, badge.at.h),
+                at: rect(x + 13.0 * s, spot.y, w + 4.0 * s, spot.h),
                 size,
                 face: Face::Plain,
                 ink: look.ink.fade(a),
@@ -1590,7 +1637,7 @@ impl Scene {
         };
         let after_text = ring.right() + 6.0 * s + measure.width(&text, size, Face::Bold);
         for (sign, text, x, w) in marks {
-            let (x, cy) = (after_text + x, badge.at.cy());
+            let (x, cy) = (after_text + x, spot.cy());
             if sign == Sign::New {
                 // It opens from its middle once the number stands.
                 let grown = ((show - 0.5) * 2.0).clamp(0.0, 1.0);
@@ -1610,14 +1657,17 @@ impl Scene {
                 side: Side::Center,
             });
         }
-        ops.push(Op::Text {
-            text,
-            at: rect(ring.right() + 6.0 * s, badge.at.y, 200.0 * s, badge.at.h),
-            size,
-            face: if empty { Face::Plain } else { Face::Bold },
-            ink: ink.fade(alpha),
-            side: Side::Left,
-        });
+        // The kinds that come out under the pointer name the number with them.
+        if !bare || tell > 0.01 {
+            ops.push(Op::Text {
+                text,
+                at: rect(ring.right() + 6.0 * s, spot.y, 200.0 * s, spot.h),
+                size,
+                face: if empty { Face::Plain } else { Face::Bold },
+                ink: ink.fade(if bare { alpha * tell } else { alpha }),
+                side: Side::Left,
+            });
+        }
     }
 
     /// A ring of kinds, as long as each one's share of the files.
@@ -2160,8 +2210,13 @@ impl Scene {
                 ink: tone.fade(alpha * (0.12 * lit + 0.16 * on)),
             });
         }
-        let count = words::number(kind.count);
-        let wide = measure.width(&count, 12.0 * s, Face::Bold);
+        let mut count = words::number(kind.count);
+        let mut wide = measure.width(&count, 12.0 * s, Face::Bold);
+        // Millions would push the name out of its cell.
+        if wide > at.w * 0.4 {
+            count = words::short_number(kind.count);
+            wide = measure.width(&count, 12.0 * s, Face::Bold);
+        }
         // Mark, its gap, the number, its gap: what stands before the name.
         let lead = (3.0 + 5.0 + 4.0) * s + wide;
         let room = at.w - lead - 8.0 * s;
@@ -2926,19 +2981,65 @@ impl Scene {
     }
 }
 
+/// Where a row's ring goes, and what there is room for there.
+struct Stand {
+    at: Rect,
+    room: f32,
+    most: f32,
+    right: f32,
+    over: bool,
+}
+
 /// Right after the name in a list, on the corner in a grid of icons.
-fn place(row: Rect, from: f32, name_w: f32, s: f32) -> Rect {
+fn place(row: Rect, from: f32, aligned: f32, own: f32, names: Option<Span>, s: f32) -> Stand {
     let (w, h) = (64.0 * s, 22.0 * s);
+    let free = |at| Stand {
+        at,
+        room: f32::INFINITY,
+        most: f32::INFINITY,
+        right: f32::INFINITY,
+        over: false,
+    };
     if row.h > 64.0 * s && row.w < row.h * 1.9 {
-        return rect((row.right() - w).max(row.x), row.y + 4.0 * s, w, h);
+        return free(rect((row.right() - w).max(row.x), row.y + 4.0 * s, w, h));
     }
     if row.h > 42.0 * s {
-        return rect((row.right() - w - 6.0 * s).max(row.x), row.cy() - h / 2.0, w, h);
+        return free(rect((row.right() - w - 6.0 * s).max(row.x), row.cy() - h / 2.0, w, h));
+    }
+    let y = row.cy() - h / 2.0;
+    let ring = 2.0 * SMALL * s + s;
+    // With other columns beside the names, it never leaves the column of names.
+    if let Some(names) = names {
+        // Some of a long name always stays readable.
+        let kept = from + 40.0 * s;
+        let (x, room, most, right, over) = if names.mirrored {
+            // Names start at the right; the rings line up at the far end.
+            let x = names.left + 4.0 * s;
+            let room = names.right - from - own - 6.0 * s - x;
+            let most = names.right - kept - x;
+            (x, room.max(ring), most.max(ring), f32::INFINITY, room < ring)
+        } else {
+            let right = names.right - 6.0 * s;
+            let name = row.x + from + own;
+            let mut x = (row.x + from + aligned + 10.0 * s).min(right - w);
+            if x < name + 6.0 * s {
+                x = (name + 6.0 * s).min(right - ring);
+            }
+            let most = right - (row.x + kept);
+            (x, right - x, most.max(right - x), right, name > x)
+        };
+        return Stand {
+            at: rect(x, y, w, h),
+            room,
+            most,
+            right,
+            over,
+        };
     }
     let from = row.x + from;
     // Names too long for their column are cut there; do not wander off after them.
-    let x = (from + name_w + 10.0 * s).min(row.x + (row.w * 0.52).max(row.w - 480.0 * s) - w);
-    rect(x.max(from), row.cy() - h / 2.0, w, h)
+    let x = (from + aligned + 10.0 * s).min(row.x + (row.w * 0.52).max(row.w - 480.0 * s) - w);
+    free(rect(x.max(from), y, w, h))
 }
 
 /// How long a picture takes to appear in its row.
@@ -3223,6 +3324,7 @@ mod tests {
                 rows: folders.iter().enumerate().map(row).collect(),
                 host: Host::Rustyfiles,
                 dark: None,
+                names: None,
             })
         }
     }
@@ -3317,6 +3419,88 @@ mod tests {
     fn press(scene: &mut Scene, item: usize, twice: bool) -> Deed {
         let items = scene.plan(scene.panel.as_ref().unwrap()).items;
         scene.click(items.cx(), items.y + (item as f32 + 0.5) * LINE, twice)
+    }
+
+    /// Explorer's date column once lay under the rings.
+    #[test]
+    fn rings_stay_inside_the_column_of_names() {
+        let row = rect(100.0, 200.0, 600.0, 28.0);
+        let names = |mirrored| {
+            Some(Span {
+                left: 100.0,
+                right: 360.0,
+                mirrored,
+            })
+        };
+        // A short name: the ring stands in the column with the others.
+        let spot = place(row, 24.0, 150.0, 60.0, names(false), 1.0);
+        assert!(spot.at.x + spot.room <= 356.0 && spot.room >= 64.0 && !spot.over);
+        // A longer one leaves less room, never a ring past the column.
+        let spot = place(row, 24.0, 200.0, 200.0, names(false), 1.0);
+        assert!(spot.at.x >= 100.0 + 24.0 + 200.0 && spot.at.x + spot.room <= 356.0);
+        // A name that fills the column: the number still shows, over its end.
+        let spot = place(row, 24.0, 250.0, 400.0, names(false), 1.0);
+        assert!(spot.over && spot.room < 24.0 && spot.at.x + spot.room <= 356.0);
+        assert!(spot.most >= 150.0 && spot.right <= 356.0);
+        // Read from the right, the rings line up at the column's left end.
+        let spot = place(row, 24.0, 150.0, 60.0, names(true), 1.0);
+        assert!(spot.at.x >= 100.0 && spot.at.x + spot.room <= 360.0 - 24.0 - 60.0);
+        // Without columns nothing changes.
+        assert!(place(row, 24.0, 150.0, 60.0, None, 1.0).room.is_infinite());
+    }
+
+    #[test]
+    fn a_long_name_keeps_its_number_inside_the_column() {
+        let long = "n".repeat(120);
+        let file = format!("{long}/a.txt");
+        let temp = Temp::new("long", &[file.as_str()]);
+        let mut view = temp.view(&[long.as_str()], None).unwrap();
+        view.names = Some(Span {
+            left: 100.0,
+            right: 360.0,
+            mirrored: false,
+        });
+        let mut scene = scene();
+        scene.see(Some(view), 0.01, &mut Fake);
+        settle(&mut scene);
+        let mut ops = Vec::new();
+        scene.draw(&mut ops, &mut Fake);
+        let number = ops.iter().find_map(|op| match op {
+            Op::Text { text, at, size, .. } if text == "1" => Some(at.x + Fake.width(text, *size, Face::Bold)),
+            _ => None,
+        });
+        let end = number.expect("the number is shown");
+        assert!(end <= 360.0, "{end}");
+    }
+
+    #[test]
+    fn a_billion_files_still_fit_beside_the_name() {
+        assert_eq!(words::short_number(9_999), "9,999");
+        let temp = Temp::new("billion", &["a/x.txt"]);
+        // A wide column has room for every digit, a narrow one for the short way.
+        for (right, full) in [(600.0, true), (250.0, false)] {
+            let mut view = temp.view(&["a"], None).unwrap();
+            view.names = Some(Span {
+                left: 100.0,
+                right,
+                mirrored: false,
+            });
+            let mut scene = scene();
+            scene.see(Some(view), 0.01, &mut Fake);
+            settle(&mut scene);
+            scene.badges[0].count = 1_000_000_000.0;
+            let mut ops = Vec::new();
+            scene.draw(&mut ops, &mut Fake);
+            let shown = ops.iter().find_map(|op| match op {
+                Op::Text { text, at, size, .. } if text.starts_with('1') => {
+                    Some((text.clone(), at.x + Fake.width(text, *size, Face::Bold)))
+                }
+                _ => None,
+            });
+            let (text, end) = shown.unwrap_or_else(|| panic!("no number at {right}"));
+            assert_eq!(text == "1,000,000,000", full, "{text}");
+            assert!(end <= right, "{text} ends at {end}");
+        }
     }
 
     #[test]

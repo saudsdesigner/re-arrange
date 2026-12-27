@@ -487,6 +487,10 @@ fn read_level(dir: &Path, progress: &Progress) -> io::Result<(Tally, Vec<PathBuf
                         modified: changed,
                         kind,
                     });
+                    // A folder of millions must not gather them all before letting go.
+                    if heavy.len() >= 8192 {
+                        deep.remember(std::mem::take(&mut heavy));
+                    }
                 }
             }
             let slot = tally.exts.entry(ext).or_default();

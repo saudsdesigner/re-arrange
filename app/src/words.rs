@@ -34,6 +34,33 @@ pub fn number(n: u64) -> String {
     out
 }
 
+/// A count beside other things: in full up to a million, short from there.
+pub fn brief(n: u64) -> String {
+    if n < 1_000_000 {
+        number(n)
+    } else {
+        short_number(n)
+    }
+}
+
+/// A count where there is no room for all of it: "20M", "1.2 مليار". Cut, never
+/// rounded up, so it does not say more than there is.
+pub fn short_number(n: u64) -> String {
+    let (unit, english_one, arabic_one) = match n {
+        1_000_000_000.. => (1_000_000_000, "B", " مليار"),
+        1_000_000.. => (1_000_000, "M", " مليون"),
+        10_000.. => (1_000, "K", " ألف"),
+        _ => return number(n),
+    };
+    let tenths = n / (unit / 10);
+    let (whole, part) = (tenths / 10, tenths % 10);
+    let mut out = number(whole);
+    if part > 0 && whole < 100 {
+        out = format!("{out}.{part}");
+    }
+    out + if english() { english_one } else { arabic_one }
+}
+
 /// Arabic counts change the noun: one, two, a few, many.
 fn counted(n: u64, none: &str, one: &str, two: &str, few: &str, many: &str) -> String {
     match (n, n % 100) {

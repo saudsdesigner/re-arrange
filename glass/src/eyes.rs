@@ -28,8 +28,8 @@ use windows::{
                 SID_STopLevelBrowser, ShellWindows, GPFIDL_DEFAULT,
             },
             WindowsAndMessaging::{
-                GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, GWL_STYLE,
-                WS_THICKFRAME,
+                GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, GWL_EXSTYLE,
+                GWL_STYLE, WS_EX_LAYOUTRTL, WS_THICKFRAME,
             },
         },
     },
@@ -59,6 +59,15 @@ pub struct Row {
     pub selected: bool,
 }
 
+/// The column the names stand in, where the file manager says.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Span {
+    pub left: f32,
+    pub right: f32,
+    /// The window reads from the right, as Windows does in Arabic.
+    pub mirrored: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
     pub window: isize,
@@ -70,6 +79,8 @@ pub struct View {
     pub host: Host,
     /// Whether its rows are light on dark, when that could be seen.
     pub dark: Option<bool>,
+    /// Only in Explorer's details, which has other columns beside the names.
+    pub names: Option<Span>,
 }
 
 /// Which file manager a window belongs to, if any. Its menus and dialogs do not count.
@@ -115,6 +126,8 @@ pub struct Eyes {
     is_items_view: IUIAutomationCondition,
     is_group: IUIAutomationCondition,
     is_link: IUIAutomationCondition,
+    is_header: IUIAutomationCondition,
+    is_name_column: IUIAutomationCondition,
     found: Option<Found>,
 }
 
@@ -128,6 +141,9 @@ struct Found {
     read: Instant,
     dark: Option<bool>,
     judged: Option<Instant>,
+    /// The heading of the column of names, and when it was last looked for.
+    column: Option<IUIAutomationElement>,
+    sought: Option<Instant>,
 }
 
 impl Eyes {
@@ -157,6 +173,11 @@ impl Eyes {
                 is_link: uia.CreateAndCondition(
                     &kind(UIA_ButtonControlTypeId)?,
                     &is(UIA_IsInvokePatternAvailablePropertyId, VARIANT::from(true))?,
+                )?,
+                is_header: is(UIA_ClassNamePropertyId, VARIANT::from(BSTR::from("UIViewHeader")))?,
+                is_name_column: is(
+                    UIA_AutomationIdPropertyId,
+                    VARIANT::from(BSTR::from("System.ItemNameDisplay")),
                 )?,
                 cache,
                 uia,
@@ -200,6 +221,8 @@ impl Eyes {
                     read: Instant::now(),
                     dark: None,
                     judged: None,
+                    column: None,
+                    sought: None,
                 });
             }
             let found = self.found.as_ref()?;
@@ -256,6 +279,8 @@ impl Eyes {
                     (found.dark, found.judged) = (Some(dark), Some(Instant::now()));
                 }
             }
+            let names = (host == Host::Explorer).then(|| self.names(window)).flatten();
+            let found = self.found.as_mut()?;
             let rows = seen
                 .into_iter()
                 .filter(|(name, ..)| found.folders.contains(name))
@@ -273,7 +298,35 @@ impl Eyes {
                 rows,
                 host,
                 dark: found.dark,
+                names,
             }))
+        }
+    }
+
+    /// Where the column of names lies now. Icons and lists have no columns.
+    unsafe fn names(&mut self, window: HWND) -> Option<Span> {
+        let found = self.found.as_mut()?;
+        let due = found.sought.is_none_or(|at| at.elapsed() > Duration::from_millis(1500));
+        if found.column.is_none() && due {
+            found.sought = Some(Instant::now());
+            found.column = found
+                .list
+                .FindFirst(TreeScope_Children, &self.is_header)
+                .and_then(|header| header.FindFirst(TreeScope_Children, &self.is_name_column))
+                .ok();
+        }
+        let at = found.column.as_ref()?.CurrentBoundingRectangle();
+        match at {
+            Ok(at) if at.right > at.left => Some(Span {
+                left: at.left as f32,
+                right: at.right as f32,
+                mirrored: GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_LAYOUTRTL.0 != 0,
+            }),
+            // The view has changed; it is looked for again shortly.
+            _ => {
+                found.column = None;
+                None
+            }
         }
     }
 
