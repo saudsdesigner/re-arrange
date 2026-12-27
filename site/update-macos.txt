@@ -1,7 +1,7 @@
-86dca8ecff3c16327d95452728919c53bc912a5dc8f0c5cfc3cd0cf937a1501a98d6a63749742bd9b621af7fc31a26b12cee5eaf67f832d026be9b40a347e50c
+2bf9ae973e4125d4a71ffc304caade299ce4bedbaa24306f84a0d31e498798c543afab8a97d3f0230ea3e6e66e6bc36989607184818a2ef2ccc5933581ea4608
 RE Arrange update for macOS
-version 1.2.1
-size 5183819
-sha512 9732566d0ac709ae9cd0cb50cbb9e4fee77d12ffbc92543c2df624d2040f7341865ea3c781c9b90c75cfefc8c0d9021bdd297099eb868aedfb0a5f1f6d450473
-ar صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
-en RE Arrange now starts in English. For Arabic, open Options and press العربية.
+version 1.2.2
+size 5194517
+sha512 031b8aea48ffc04f5a0f5f0c51fd5216dbf5bea9f18c4b74d77763d90b3639efeeb7ab740c411a164acd280da7ee8a9d0863b8f9ae38fcdb984ea1a4ae090696
+ar دوائر المجلدات ما عادت تغطي التواريخ، وانحلت اللوحة السوداء، وصارت الحركة والسكرول أسلس بكثير، والمحتوى يكبر مع الشاشة، والأزرار أوضح.
+en Folder rings no longer cover the dates, the black panel is fixed, motion and scrolling are far smoother, contents grow with the screen and buttons are clearer.

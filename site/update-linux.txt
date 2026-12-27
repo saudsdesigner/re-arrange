@@ -1,7 +1,7 @@
-49a0c80b4ef035a3f8704e972825555b3ffc7e669ceadb44e2fd0128191b979040ab9c94a4ecc2bd7e4ab8084f885140b0a40c11485005d86a852c2b31eba108
+5d545f9d0ef2056e3d5921ecf7498911e4e7c060d2735c1c7e65beb1a72f85a5bd1521cf258c1232c541d90d64008d4245f2e21f7d0b1f2441f9d2dffbfb650d
 RE Arrange update for Linux
-version 1.2.1
-size 4312117
-sha512 c2f7b7f97ceb9f0e97366fe72122647eaacb08e63bd079b3d5c3e7a4608dbebd6f512a4b57a5be7247ead85e9bc890e3e9002d925c47577bfb75a8ceefa0b7fa
-ar صار البرنامج يبدأ بالإنجليزية، ومن اختار العربية يبقى عليها.
-en RE Arrange now starts in English. For Arabic, open Options and press العربية.
+version 1.2.2
+size 4320065
+sha512 1aa5470b45735324ae6af9d9d8debbc13b3356bf65080b2c663c1acbf2bee445a1ee60f7d46a6c14dbf07bd94007a1a16968cab3a5d9067a04d8a20f557be81a
+ar دوائر المجلدات ما عادت تغطي التواريخ، وانحلت اللوحة السوداء، وصارت الحركة والسكرول أسلس بكثير، والمحتوى يكبر مع الشاشة، والأزرار أوضح.
+en Folder rings no longer cover the dates, the black panel is fixed, motion and scrolling are far smoother, contents grow with the screen and buttons are clearer.
