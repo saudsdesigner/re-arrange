@@ -52,7 +52,7 @@ ar=dict(dir='rtl',up='../',other=('../','English','en'),star='نجمة',home='ب
  menu1='أُضيف «اكشف المجلد» إلى القائمة. انقره لتجربه.',menu0='اختفى «اكشف المجلد» من القائمة.',updates1='سيصلك الإصدار الجديد تلقائيًا.',updates0='يبقى إصدارك كما هو حتى تبحث عن الجديد بنفسك.',
  big='هذه نافذة البرنامج. انقرها لإغلاقها.',step1='انقر الملف لنقله إلى Documents.',step2='هذا مثال على الرسالة. انقر More info ثم Run anyway.',closed='أُغلقت الرسالة ولم يعمل البرنامج. انقر الملف لتحاول من جديد.',white='هذه نافذة Smart App Control. تمنع البرنامج لأنه غير موقَّع رقميًا بعد. لا تُوقف حماية جهازك من أجله.',towhite='ظهرت لك نافذة بيضاء؟',toblue='العودة إلى النافذة الزرقاء',step3='ظهرت الأرقام، والبرنامج يعمل الآن في الخلفية.',
  same='الملف سليم ومطابق للأصل.',other='هذا الملف مختلف. نزّله من جديد.',busy='جارٍ التحقق...'),
- speed=('842,000','ملف','عدّها البرنامج في ثانيتين على جهازنا. وتختلف السرعة من جهاز إلى آخر.','شاهد العدّ بالسرعة نفسها','كل جمرة 10,000 ملف'),
+ speed=('842,000','ملف','عدّها البرنامج في ثانيتين على جهازنا. وتختلف السرعة من جهاز إلى آخر. ويعرض العدد ولو بلغ مليار ملف، مختصرًا وواضحًا.','شاهد العدّ بالسرعة نفسها','كل جمرة 10,000 ملف'),
  check=('تأكد من الملف قبل فتحه','يتم التحقق داخل المتصفح، ولا يُرسل الملف إلى أي مكان.'),
  systems=[('win','<bdi>Windows 10</bdi> <span class="one">و<bdi>Windows 11</bdi></span>','Windows',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Windows 11</bdi> حتى الآن')],1),('mac','<bdi>macOS</bdi>','macOS',[('نوع الجهاز','<bdi>Apple silicon</bdi> و<bdi>Intel</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>macOS 26</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1),('linux','<bdi>Linux</bdi>','Linux',[('نوع الجهاز','<bdi>64-bit</bdi>'),('إصدار البرنامج',None),('مُجرَّب على','<bdi>Ubuntu 22.04</bdi>'),('المتاح','نافذة البرنامج وخيار الزر الأيمن')],1)],
  get_for='تنزيل لنظام {n}',only='الأرقام على المجلدات متاحة لنظام Windows فقط حتى الآن.',
@@ -67,7 +67,7 @@ ar=dict(dir='rtl',up='../',other=('../','English','en'),star='نجمة',home='ب
  ('أين تظهر الأرقام؟','في File Explorer، وفي rustyfiles، مدير الملفات المكتوب بلغة Rust مثله. أما نافذة البرنامج فتفتح أي مجلد، مهما كان المستكشف الذي تستخدمه.')],
  h4='كيف تبدأ',
  steps=[('ضع الملف في مكان ثابت، مثل مجلد Documents.',''),('افتحه مرة واحدة.','قد يعرض Windows رسالة تحذير، لأن البرنامج جديد ولا يحمل توقيعًا رقميًا بعد. اضغط More info ثم Run anyway.'),('افتح أي مجلد في File Explorer، وستجد الأرقام بجانب المجلدات.','يمكنك إغلاق نافذة البرنامج، وستبقى الأرقام.')],
- off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',made='مكتوب بلغة Rust.',legal='رخص المكتبات',
+ off='لإزالة البرنامج: أوقف مزاياه من نافذته، ثم احذف الملف.',made='مكتوب بلغة Rust.',mit='مفتوح المصدر برخصة MIT',legal='رخص المكتبات',
  ends=dict(get='التنزيل',use='ابدأ',help='المساعدة والدعم',tour='جرّب المزايا',how='كيف تبدأ',bug='أبلغ عن مشكلة',code='الكود على GitHub')),
 en=dict(dir='ltr',up='',other=('ar/','العربية','ar'),star='Star',home='Pixlorm',wide=339,
  title='RE Arrange: know what is in a folder before you open it',about='A Windows program that shows the number and kinds of files beside every folder in File Explorer.',
@@ -93,7 +93,7 @@ en=dict(dir='ltr',up='',other=('ar/','العربية','ar'),star='Star',home='Pi
  menu1='“Look inside” is now in the menu. Click it to try it.',menu0='“Look inside” is gone from the menu.',updates1='New versions will reach you automatically.',updates0='Your version stays as it is until you look for a new one.',
  big='This is the window of the program. Click it to close it.',step1='Click the file to move it to Documents.',step2='This is an example of the message. Click More info, then Run anyway.',closed='The message is closed and the program did not run. Click the file to try again.',white='This is Smart App Control. It blocks the program because it has no digital signature yet. Do not turn off your protection for it.',towhite='Did you get a white window?',toblue='Back to the blue window',step3='The numbers are here, and the program now runs in the background.',
  same='The file is intact and matches the original.',other='This file is different. Download it again.',busy='Checking...'),
- speed=('842,000','files','The program counted them in two seconds on our computer. The speed differs from one computer to the next.','Watch it at the same speed','Each coal is 10,000 files'),
+ speed=('842,000','files','The program counted them in two seconds on our computer. The speed differs from one computer to the next. It can show a count of a billion files, shortened to fit.','Watch it at the same speed','Each coal is 10,000 files'),
  check=('Verify the file before you open it','This happens in your browser. The file is not sent anywhere.'),
  systems=[('win','<span class="one">Windows 10</span> <span class="one">&amp; Windows 11</span>','Windows',[('Computer','64-bit'),('Program version',None),('Tested on','Windows 11 so far')],1),('mac','macOS','macOS',[('Computer','Apple silicon and Intel'),('Program version',None),('Tested on','macOS 26'),('What you get','The window and the right-click entry')],1),('linux','Linux','Linux',[('Computer','64-bit'),('Program version',None),('Tested on','Ubuntu 22.04'),('What you get','The window and the right-click entry')],1)],
  get_for='Download for {n}',only='The numbers on folders are only available for Windows so far.',
@@ -108,7 +108,7 @@ en=dict(dir='ltr',up='',other=('ar/','العربية','ar'),star='Star',home='Pi
  ('Where do the numbers appear?','In File Explorer, and in rustyfiles, a file manager written in Rust like this one. The window opens any folder, whichever file manager you use.')],
  h4='Getting started',
  steps=[('Keep the file somewhere permanent, such as Documents.',''),('Open it once.','Windows may show a warning, because the program is new and has no digital signature yet. Choose More info, then Run anyway.'),('Open any folder in File Explorer. The numbers are beside the folders.','You can close the window. The numbers stay.')],
- off='To remove the program, turn off its features in its window, then delete the file.',made='Written in Rust.',legal='Library licences',
+ off='To remove the program, turn off its features in its window, then delete the file.',made='Written in Rust.',mit='Open source, MIT licence',legal='Library licences',
  ends=dict(get='Download',use='Get started',help='Help and support',tour='Try the features',how='How to begin',bug='Report a problem',code='Code on GitHub')))
 LOGO=dict(
  win='<path d="M1 1h10.500v10.500H1zM12.500 1H23v10.500H12.500zM1 12.500h10.500V23H1zM12.500 12.500H23V23H12.500z"/>',
@@ -195,6 +195,7 @@ for l,t in T.items():
     a,b,c=t['support']
     thanks=f'<aside class="wrap support"><div><b>{e(a)}</b><p>{e(b)}</p></div><a href="{e(SUPPORT)}" target="_blank" rel="noopener"><img src="{u}pics/ko-fi.webp" alt="" width="132" height="106">{e(c)}</a></aside>\n' if SUPPORT else ''
     code=f'<a class="code" href="{e(GITHUB)}" target="_blank" rel="noopener"><span>{MARK}<i>GitHub</i></span><span class="stars">{ico("star")}<i>{t["star"]}</i><bdi>{STARS or ""}</bdi></span></a>\n      ' if GITHUB else ''
+    source=f'<a href="{e(GITHUB)}/blob/main/LICENSE" target="_blank" rel="noopener">{e(t["mit"])}</a>' if GITHUB else ''
     # Where the page ends: what a visitor may still want, and only what is really there.
     d=t['ends']; out=' target="_blank" rel="noopener"'
     group=lambda name,links: f'<div><b>{e(name)}</b><ul>'+''.join(f'<li>{a}</li>' for a in links if a)+'</ul></div>'
@@ -349,7 +350,7 @@ for l,t in T.items():
 {thanks}<footer class="wrap">
   <div class="who">{saud("end-mark")}<a class="home" href="{HOME}" target="_blank" rel="noopener"><img src="{u}pics/pixlorm-{l}.svg" alt="{t['home']}" width="{t['wide']}" height="60"></a></div>
   <nav>{ends}</nav>
-  <p><span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['legal'])}</a><span class="now">{NOW}</span></p>
+  <p><span>{e(t['made'])}</span><a href="{u}licences.txt">{e(t['legal'])}</a>{source}<span class="now">{NOW}</span></p>
 </footer>
 </body>
 </html>
